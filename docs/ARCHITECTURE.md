@@ -26,16 +26,28 @@ L'IA comprend la cible et propose, l'utilisateur corrige. Sans clé API, les cri
 
 ## Pipeline
 
+Deux parcours, au choix pour chaque campagne (`Campaign.flow`).
+
+**`invite_first` (défaut)** : une seule visite par personne, qualification après acceptation.
+
+```
+search_page -> validation -> send_invite (lit le profil, contrôle gratuit, invite)
+            -> check_acceptances -> qualify -> [check_company -> qualify]
+```
+
+**`qualify_first`** : pour une petite cible précise. Deux visites par personne invitée.
+
 ```
 search_page -> visit_profile -> qualify -> [check_company -> qualify] -> validation -> send_invite
 ```
 
-1. `search_page` lit une page de résultats LinkedIn et crée les leads. Un pré-tri sur la carte (poste, lieu) évite de visiter les profils hors cible.
-2. `visit_profile` ouvre le profil et en extrait les données.
-3. `qualify` compare le profil au scénario, par règles ou par IA selon la campagne.
-4. `check_company` ne tourne que si le scénario a un critère d'entreprise (poste présent, poste absent, effectif) et si le profil a passé les autres critères. Le résultat est gardé 30 jours par entreprise et par jeu de postes.
-5. La validation est humaine (`invite_mode=manual`, défaut) ou automatique (`auto`).
-6. `send_invite` ouvre le profil, invite sans note et vérifie que l'invitation est partie.
+1. `search_page` lit une page de résultats et crée les leads. Un pré-tri sur la carte écarte les profils clairement hors cible.
+2. La validation est humaine et par lot (`invite_mode=manual`, défaut) ou automatique (`auto`).
+3. `send_invite` ouvre le profil. S'il n'a jamais été lu, il l'enregistre et applique `precheck` : les critères obligatoires gratuits, par règles, sans IA. Hors cible : pas d'invitation. Sinon, il invite sans note et vérifie que l'invitation est partie.
+4. `qualify` donne un verdict complet, par règles ou par IA. Il se rejoue sans revisiter le profil.
+5. `check_company` ne tourne que si le scénario a un critère d'entreprise et si le profil a passé les autres critères. Résultat gardé 90 jours par entreprise et par jeu de postes.
+
+Le **statut** d'un lead dit où il en est. Son **verdict** dit s'il correspond à la cible. Les deux sont indépendants.
 
 ## Dossiers
 
@@ -60,7 +72,7 @@ Les signatures entre briques sont dans `CONTRACTS.md`.
 ## Principes
 
 - **Une action navigateur à la fois** par compte.
-- **`limits` décide, le worker exécute.** Aucun handler ne connaît les plafonds.
+- **`limits` décide, le worker exécute.** Aucun handler ne connaît les plafonds. `send_invite` enregistre seulement l'action `invite` juste avant le clic.
 - **Toute navigation passe par `browser.open()`**, qui appelle la garde. Aucun handler n'appelle `page.goto()`.
 - **On lit la page visible.** Pas d'appel à l'API interne de LinkedIn.
 - **Le LLM n'est appelé que par la brique `qualify`** (critères, recherches, verdict), jamais par un handler navigateur. On peut requalifier sans revisiter.

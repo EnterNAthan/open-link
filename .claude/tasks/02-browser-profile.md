@@ -12,14 +12,14 @@
 
 - [ ] **1. `browser.py`** : implémente le protocole `Browser`. `launch_persistent_context`, `headless=False`, configuration standard de Playwright. Timeouts explicites. Message clair si le profil est déjà utilisé par un autre processus.
 - [ ] **2. `human.py`** : pauses avant clic, défilement par paliers irréguliers, temps de lecture de 8 à 25 s selon la longueur de la page. `rng` et `sleep` injectés pour que les tests soient instantanés.
-- [ ] **3. `guard.py`** : appelée après chaque navigation et chaque clic. Détecte chaque `BlockReason`, par l'URL (`/checkpoint/`, `/login`, `/authwall`) puis par le texte visible FR et EN. Elle ne clique jamais. Éviter les faux positifs : le mot « captcha » dans le résumé d'un profil n'est pas un blocage.
+- [ ] **3. `guard.py`** : appelée après chaque navigation et chaque clic. Détecte chaque `BlockReason`, par l'URL (`/checkpoint/`, `/login`, `/authwall`) puis par le texte visible FR et EN. Elle ne clique jamais. Limite mensuelle de recherche : `SearchLimitReached`. Simple avertissement d'approche : `mark_search_warning`, sans interrompre. Éviter les faux positifs : le mot « captcha » dans le résumé d'un profil n'est pas un blocage.
 - [ ] **4. Handler `login`** : ouvre LinkedIn, attend jusqu'à 10 min que l'utilisateur atteigne son fil, passe le compte en `connected`. Ne lit aucun champ du formulaire. Sert aussi à résoudre un blocage à la main : dans ce cas, le compte reste `blocked` jusqu'au clic « Reprendre ».
 - [ ] **5. `profile.py`** : `parse_profile(page) -> ProfileData`. Rôles ARIA et texte visible d'abord, classes générées en dernier recours. Champ absent : chaîne vide. Nom introuvable : erreur, car la page n'est pas celle attendue.
-- [ ] **6. Handler `visit_profile`** : ouvre, lit, extrait, enregistre le lead en `extracted`, retourne `qualify`. Profil 404 : `SkipLead`. Déjà en relation ou invitation en attente : `SkipLead`. Redirection vers un autre identifiant : mettre à jour `public_id`, ou `SkipLead` si le doublon existe.
+- [ ] **6. Handler `visit_profile`** (parcours `qualify_first` seulement) : ouvre, lit, extrait, enregistre le lead en `extracted`, retourne `qualify`. Profil 404 : `SkipLead`. Déjà en relation ou invitation en attente : `SkipLead`. Redirection vers un autre identifiant : mettre à jour `public_id`, ou `SkipLead` si le doublon existe.
 
 ## Tests obligatoires
 
-- Chaque `BlockReason` sur une page simulée, FR et EN ; aucun blocage sur les captures normales.
+- Chaque `BlockReason`, la limite mensuelle et son avertissement sur des pages simulées, FR et EN ; aucun blocage sur les captures normales.
 - Extraction de chaque capture `profile_*`, dont l'état de relation.
 - `login` expire proprement et ne lit jamais le champ mot de passe.
 

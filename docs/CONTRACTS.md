@@ -9,6 +9,9 @@ class BlockedError(Exception):
     """LinkedIn asks for a human. reason is a BlockReason."""
     def __init__(self, reason: BlockReason, detail: str = ""): ...
 
+class SearchLimitReached(Exception):
+    """Monthly commercial use limit. Not a sanction: only search jobs stop."""
+
 class SkipLead(Exception):
     """This lead cannot be processed. Not a technical error."""
 
@@ -18,7 +21,6 @@ class BlockReason(StrEnum):
     LOGGED_OUT = "logged_out"
     RESTRICTED = "restricted"
     INVITE_LIMIT = "invite_limit"
-    SEARCH_LIMIT = "search_limit"
     REPEATED_ERRORS = "repeated_errors"
 
 @dataclass(frozen=True)
@@ -47,10 +49,10 @@ Les schémas `ScenarioSpec` et `ProfileData` sont des dataclasses avec `from_dic
 | `login` | `openprospect.linkedin.handlers.login` | oui | aucune | 2 |
 | `visit_profile` | `openprospect.linkedin.handlers.visit_profile` | oui | `profile_view` | 2 |
 | `search_page` | `openprospect.search.handlers.search_page` | oui | `search_page` | 3 |
-| `check_company` | `openprospect.search.handlers.check_company` | oui | `profile_view` | 3 |
+| `check_company` | `openprospect.search.handlers.check_company` | oui | `profile_view` + `company_check` | 3 |
 | `qualify` | `openprospect.qualify.handlers.qualify` | non | aucune | 4 |
-| `send_invite` | `openprospect.invites.handlers.send_invite` | oui | `profile_view` + `invite` | 6 |
-| `check_acceptances` | `openprospect.invites.handlers.check_acceptances` | oui | `search_page` | 6 |
+| `send_invite` | `openprospect.invites.handlers.send_invite` | oui | `profile_view`, puis `invite` avant le clic | 6 |
+| `check_acceptances` | `openprospect.invites.handlers.check_acceptances` | oui | `profile_view` | 6 |
 
 `login` ignore l'état du compte et les horaires : c'est l'utilisateur qui agit. `qualify` ignore horaires et quotas.
 
@@ -62,25 +64,35 @@ Un handler **retourne** les jobs suivants, le worker les crée. Seuls les servic
 
 | Handler | Retourne |
 |---|---|
-| `search_page` | un `visit_profile` par lead retenu au pré-tri, puis la page suivante, ou la source suivante si celle-ci est finie |
+| `search_page` | `qualify_first` : un `visit_profile` par lead retenu. `invite_first` : rien par lead (il appelle `approve_lead` si `invite_mode=auto`). Dans les deux cas, la page suivante, ou la source suivante si celle-ci est finie |
 | `visit_profile` | `qualify` |
-| `qualify` | `check_company` pour le premier critère d'entreprise non vérifié, sinon rien (il appelle `approve_lead` si qualifié et `invite_mode=auto`) |
+| `qualify` | `check_company` pour le premier critère d'entreprise non vérifié, sinon rien (en `qualify_first`, il appelle `approve_lead` si qualifié et `invite_mode=auto`) |
 | `check_company` | `qualify` |
-| `send_invite`, `check_acceptances`, `login` | rien |
+| `check_acceptances` | un `qualify` par lead accepté dont le verdict est `none` |
+| `send_invite`, `login` | rien |
 
 ## Limites (`openprospect/limits/api.py`, brique 1)
 
 ```python
 def can_run(account: Account, kind: str, now: datetime) -> Decision
     # Decision(allowed: bool, reason: str, retry_at: datetime | None)
-def record(account: Account, kind: str, now: datetime) -> None
+def record(account: Account, action: str, now: datetime) -> None   # une action d'ActionLog, pas un kind
 def next_delay(account: Account, rng: random.Random) -> timedelta
 def usage(account: Account, now: datetime) -> list[Usage]
     # Usage(name: str, used: int, limit: int, hard_max: int)
+def monthly_usage(account: Account, now: datetime) -> MonthlyUsage
+    # MonthlyUsage(searches: int, company_checks: int, warning_at, paused_until, resets_at)
+def next_monthly_reset(now: datetime) -> datetime   # le 1er à minuit, America/Los_Angeles
 def update_limits(account: Account, values: dict) -> None   # ValueError hors bornes
 ```
 
-Le worker appelle `record` **avant** le handler : un crash compte l'action. En `DRY_RUN`, `send_invite` compte `profile_view` mais pas `invite`.
+Le worker appelle `record` **avant** le handler pour chaque action du registre, sauf `invite` : un crash compte l'action. `send_invite` appelle lui-même `record(account, "invite", now)` **juste avant le clic d'envoi**, car un profil refusé au contrôle ne doit pas consommer d'invitation. Rien n'est enregistré comme `invite` en `DRY_RUN`.
+
+### Limite mensuelle de recherche
+
+- `SearchLimitReached` : le worker appelle `pause_searches`. `can_run` refuse alors `search_page`, `check_company` et `visit_profile` jusqu'au 1er du mois suivant. **`send_invite`, `check_acceptances` et `qualify` continuent.** Pas de compte bloqué, pas de plafond réduit, pas d'essai compté. Reprise automatique à la date.
+- Exception : levée pendant `send_invite` ou `check_acceptances`, elle est inattendue et vaut un blocage (`RESTRICTED`).
+- Avertissement seul : `Browser.check()` appelle `mark_search_warning` et continue. `can_run` divise par deux les plafonds journaliers de `search_page` et `company_check` jusqu'à la remise à zéro.
 
 ## Services partagés (`openprospect/core/services.py`, brique 0)
 
@@ -88,12 +100,18 @@ Le worker appelle `record` **avant** le handler : un crash compte l'action. En `
 def enqueue(account, kind, lead=None, payload=None, run_after=None) -> Job  # pas de doublon pending/running
 def start_campaign(campaign) -> None          # crée le search_page de la première source ; les suivantes passent dans l'ordre de `position`
 def approve_lead(lead, by_human: bool) -> Invitation   # exclusions, double invitation, puis send_invite
-def reject_lead(lead, reason: str) -> None
+    # relance une Invitation `failed` ou `dry_run` existante ; ne touche jamais à `sent`, `unconfirmed`, `accepted`
+def approve_leads(leads) -> list[Invitation]           # validation humaine par lot
+    # n'écrit aucun verdict : approuver une carte ne qualifie pas la personne
+def reject_lead(lead, reason: str) -> None             # avant envoi : lead `skipped`, verdict inchangé
+def set_verdict(lead, verdict: str, reason: str) -> None   # avis humain, Qualification `human`, statut inchangé
 def delete_lead(lead) -> None                 # cascade + Exclusion
 def is_excluded(public_id: str) -> bool
 def already_invited(public_id: str) -> bool
 def pause_account(account) -> None
 def block_account(account, reason, detail) -> None     # alerte + blocked_at + reduced_until
+def pause_searches(account, until) -> None    # limite mensuelle : recherches seules, avec alerte
+def mark_search_warning(account) -> None      # une alerte par mois
 def resume_account(account) -> None           # action humaine uniquement
 def log_activity(account, message, level="info", lead=None) -> None
 ```
@@ -103,11 +121,14 @@ def log_activity(account, message, level="info", lead=None) -> None
 ```python
 # openprospect/qualify/api.py
 def prescreen(card: SearchCard, spec: ScenarioSpec) -> bool   # SearchCard(full_name, headline, location, profile_url)
+def precheck(profile: ProfileData, spec: ScenarioSpec) -> Precheck
+    # Precheck(result: "met" | "not_met" | "unknown", reason: str)
+    # critères obligatoires gratuits seulement : ni entreprise, ni `free`, ni IA
 def create_version(scenario: Scenario, spec: dict, threshold: int) -> ScenarioVersion   # ValueError si invalide
 def draft_spec(description: str) -> Draft      # IA. Draft(spec: dict, questions: list[str])
 def default_searches(spec: ScenarioSpec) -> list[SearchQuery]   # sans IA : une recherche par poste
 def suggest_searches(spec: ScenarioSpec, past: list[SearchYield]) -> list[SearchQuery]   # IA
-    # SearchQuery(label, query, why) ; SearchYield(query, collected, visited, qualified)
+    # SearchQuery(label, query, why) ; SearchYield(query, collected, invited, accepted, qualified)
 def search_yields(campaign: Campaign) -> list[SearchYield]
 # openprospect/llm/api.py
 def has_api_key() -> bool

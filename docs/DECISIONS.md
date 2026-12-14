@@ -64,7 +64,7 @@ Conséquences : binding Playwright officiel ; auth, migrations et formulaires fo
 
 ## ADR-008 : source et qualification
 Date : 2026-12-14
-Statut : acceptée
+Statut : acceptée, sauf l'ordre des étapes (remplacé par ADR-013)
 Contexte : il faut une source de profils et un moyen de juger un scénario comme « lead dev sans DevOps dans l'entreprise ».
 Décision : recherche LinkedIn comme seule source en v1. Chaque profil retenu au pré-tri est visité, puis jugé par règles ou par IA selon la campagne. L'absence d'un poste se vérifie sur la page « Personnes » de l'entreprise.
 Conséquences : un lead invité coûte deux à trois visites. Les visites, et non les invitations, limitent le débit. CSV, BetterContact et Apollo sont reportés.
@@ -95,4 +95,18 @@ Date : 2026-12-14
 Statut : acceptée
 Contexte : les visites limitent le nombre d'invitations (ADR-008). Demande de Nathan.
 Décision : 80 visites par jour par défaut, soit la borne dure existante. Les invitations restent à 25 par jour.
-Conséquences : environ 10 invitations par jour si un profil visité sur cinq est invité. À réévaluer après une semaine d'essai réel.
+Conséquences : en `qualify_first` (ADR-013), environ 10 invitations par jour si un profil visité sur cinq est invité. À réévaluer après une semaine d'essai réel.
+
+## ADR-013 : inviter d'abord, qualifier après acceptation
+Date : 2026-12-14
+Statut : acceptée
+Contexte : qualifier avant d'inviter coûte plusieurs visites par invitation et consomme la limite mensuelle de recherche.
+Décision : parcours `invite_first` par défaut. Le profil est lu pendant la visite d'invitation, avec un contrôle gratuit par règles. Verdict complet et vérification d'entreprise seulement après acceptation. `qualify_first` reste disponible par campagne.
+Conséquences : jusqu'à 25 invitations par jour. Une partie ira à des personnes dont l'entreprise ne correspond pas : on ne le saura qu'après. Inviter sans lire le profil a été écarté, car trop imprécis.
+
+## ADR-014 : limite mensuelle de recherche traitée à part
+Date : 2026-12-14
+Statut : acceptée
+Contexte : LinkedIn limite les recherches et l'onglet « Personnes » des entreprises, avec un seuil non publié. Le compte de test a la plus petite offre Premium, qui n'est pas citée comme augmentant ce seuil.
+Décision : à la limite, seules les actions de recherche s'arrêtent jusqu'au 1er du mois. Ralentissement dès l'avertissement, compteur mensuel visible, vérifications d'entreprise gardées 90 jours et plafonnées à 20 par jour.
+Conséquences : seule exception à la règle « pas de reprise automatique ». Le compteur révélera le seuil réel du compte.

@@ -15,8 +15,8 @@ Contexte complet : `docs/VISION.md`.
 La v1 couvre **uniquement** :
 1. le scénario de cible (ICP), **entièrement configurable** : texte libre, traduit en critères modifiables. Aucun métier ni scénario en dur dans le code ou les prompts ;
 2. la génération de recherches LinkedIn adaptées à la cible, puis la collecte des profils ;
-3. la visite et la qualification des profils, par règles ou par IA ;
-4. l'envoi des demandes de relation, avec limites strictes ;
+3. l'envoi des demandes de relation, avec limites strictes et contrôle du profil au moment d'inviter ;
+4. la qualification des profils, par règles ou par IA, après acceptation (défaut) ou avant invitation, selon la campagne ;
 5. un tableau de bord web pour suivre tout ça.
 
 Hors v1 (ne pas coder, même si c'est tentant) : autres sources (CSV, BetterContact, Apollo), messages après acceptation, relances, email, multi-comptes, version hébergée multi-clients. Détail : `docs/SCOPE-V1.md`.

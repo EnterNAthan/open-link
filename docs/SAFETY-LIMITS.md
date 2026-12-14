@@ -19,9 +19,10 @@ Les valeurs réglables dans l'interface restent **dans les bornes codées en dur
 | Invitations sur 7 jours glissants | 100 | 100 |
 | Visites par jour (profils et entreprises) | 80 | 80 |
 | Pages de recherche par jour | 10 | 20 |
+| Vérifications d'entreprise par jour | 20 | 40 |
 | Actions par heure (tous types) | 12 | 20 |
 
-Une invitation compte aussi comme une visite, car le profil est rouvert.
+Une invitation compte aussi comme une visite, car le profil est ouvert. Une vérification d'entreprise aussi.
 
 Montée en charge (`Account.warmup`, activée par défaut) : plafond d'invitations de 5, 8, 10, 13, 16, 19 puis 22 par jour sur les 7 premiers jours. L'utilisateur peut la désactiver pour un compte déjà très actif.
 
@@ -41,12 +42,21 @@ Ces règles imitent un rythme d'usage raisonnable. Elles ne cherchent pas à mas
 Le worker s'arrête et passe le compte en `blocked` dès qu'il détecte :
 - un CAPTCHA ou une page de vérification (« security verification », « let's do a quick security check »...) ;
 - une demande de reconnexion ou une session expirée ;
-- la limite mensuelle de recherche LinkedIn ;
 - un avertissement ou une restriction de compte ;
 - le message de limite hebdomadaire d'invitations atteinte ;
 - 3 erreurs consécutives inexpliquées.
 
 Ensuite : alerte rouge dans l'interface, entrée `alert` dans le journal, aucune reprise automatique. C'est l'utilisateur qui vérifie son compte et clique « Reprendre ». Après un blocage, les plafonds sont réduits de moitié pendant 7 jours.
+
+### Cas à part : la limite mensuelle de recherche
+
+[LinkedIn limite](https://www.linkedin.com/help/linkedin/answer/a564226) les recherches de profils et les consultations de l'onglet « Personnes » des entreprises. Le seuil exact n'est pas publié. Il revient à zéro le 1er du mois, à minuit heure du Pacifique. Premium Career n'est pas cité parmi les offres qui l'augmentent.
+
+Ce n'est pas une sanction :
+- **Avertissement** : plafonds journaliers de recherche et de vérification divisés par deux jusqu'à la remise à zéro.
+- **Limite atteinte** : recherches, vérifications et visites de qualification en pause jusqu'au 1er. Les invitations déjà validées continuent. Reprise automatique, sans plafond réduit.
+- **Économie** : pas de nouvelle recherche tant que 100 leads attendent dans la campagne ; vérifications d'entreprise gardées 90 jours.
+- Ne jamais chercher à contourner cette limite.
 
 ## 5. Mode DRY_RUN
 

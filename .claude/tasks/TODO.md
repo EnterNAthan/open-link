@@ -1,6 +1,6 @@
 # Plan de la v1
 
-Objectif : décrire n'importe quelle cible, obtenir les bonnes recherches LinkedIn, laisser l'outil qualifier, valider, inviter.
+Objectif : décrire n'importe quelle cible, obtenir les bonnes recherches LinkedIn, inviter les bons profils, qualifier ceux qui acceptent.
 
 Chaque brique a son plan et sa session. Une brique est cochée ici quand elle est fusionnée et que les tests passent sur la branche principale.
 
@@ -71,5 +71,6 @@ Commit      : <message prêt à copier>
 ## Journal
 
 - 2026-12-14 | cadrage | création du CLAUDE.md, des docs de cadrage et du plan
+- 2026-12-14 | cadrage | parcours « inviter d'abord » par défaut, limite mensuelle de recherche traitée à part
 - 2026-12-14 | cadrage | scénario configurable par critères, recherches proposées par l'IA, 80 visites par jour
 - 2026-12-14 | cadrage | passage à Python et Django, découpage en 8 briques, contrats entre briques

@@ -18,23 +18,24 @@ Objectif : **qualifier des profils et envoyer automatiquement des demandes de re
 
 ### 3. Collecte
 - **Recherche LinkedIn « Personnes »** uniquement : l'IA propose plusieurs recherches adaptées à la cible (synonymes, français et anglais, variantes de postes). L'utilisateur les modifie, en ajoute ou colle une URL avec ses filtres.
-- **Rendement par recherche** : trouvés, visités, qualifiés. L'IA s'en sert pour proposer de meilleures recherches.
+- **Rendement par recherche** : trouvés, invités, acceptés, qualifiés. L'IA s'en sert pour proposer de meilleures recherches.
 - Pré-tri sur la carte de résultat, avant toute visite.
 - Plafond par source, dédoublonnage, reprise à la page atteinte.
 
-### 4. Qualification
-- Le worker **visite le profil** et en extrait poste, entreprise, lieu, résumé et expériences.
-- Mode par campagne : **règles** (défaut, sans IA) ou **IA** (score, raison, signaux).
+### 4. Deux parcours, au choix pour chaque campagne
+- **Inviter d'abord** (défaut) : une seule visite. Le profil est lu au moment d'inviter, et un contrôle gratuit (poste actuel, lieu, mots exclus) évite d'inviter hors cible. La qualification complète a lieu après l'acceptation.
+- **Qualifier avant** : visite, qualification complète, puis invitation. Plus précis, plus lent, plus coûteux en visites.
+- Qualification par **règles** (défaut, sans IA) ou par **IA** (score, raison, signaux).
 - Si un critère porte sur l'entreprise, recherche des postes concernés parmi ses membres LinkedIn. « Aucun trouvé » est un indice, pas une preuve : certains profils sont invisibles.
 - Verdict `qualified`, `unsure` ou `rejected`, modifiable à la main.
 
 ### 5. Invitations
-- Mode **manuel** (défaut) ou **automatique**.
+- Mode **manuel** (défaut), avec validation par lot depuis la liste, ou **automatique**.
 - **Sans note**. Vérification que l'invitation est bien partie.
-- Suivi léger des acceptations.
+- Suivi léger des acceptations, qui déclenche la qualification en parcours « inviter d'abord ».
 
 ### 6. Tableau de bord
-- Compteurs du pipeline, jauges des limites, journal d'activité.
+- Compteurs du pipeline, jauges des limites, compteur mensuel de recherches, journal d'activité.
 - Liste des leads filtrable, fiche détaillée avec raison du verdict.
 - Bouton pause global, alertes visibles.
 
@@ -56,6 +57,6 @@ Objectif : **qualifier des profils et envoyer automatiquement des demandes de re
 
 ## Critères de fin de v1
 
-- Un utilisateur non technique installe l'outil, connecte son compte, décrit son scénario, lance la recherche et voit en fin de journée des leads qualifiés et des invitations envoyées dans les limites.
+- Un utilisateur non technique installe l'outil, connecte son compte, décrit son scénario, lance la recherche et voit en fin de journée des invitations envoyées dans les limites, puis des leads qualifiés au fil des acceptations.
 - Tous les tests passent, `DRY_RUN` fonctionne, l'arrêt sur CAPTCHA est testé.
 - RAM au repos mesurée et notée dans le README (hors Chromium et avec Chromium).

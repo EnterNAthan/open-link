@@ -1,12 +1,9 @@
 {
   "permissions": {
     "allow": [
-      "Bash(make test)",
-      "Bash(make lint)",
-      "Bash(make generate)",
-      "Bash(go test:*)",
-      "Bash(go build:*)",
-      "Bash(go mod tidy)",
+      "Bash(python -m pytest:*)",
+      "Bash(ruff check:*)",
+      "Bash(python -m ruff check:*)",
       "Bash(git status)",
       "Bash(git diff:*)"
     ],
