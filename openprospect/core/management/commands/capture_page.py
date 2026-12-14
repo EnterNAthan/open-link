@@ -1,14 +1,18 @@
-"""Capture a LinkedIn page that the user displays by hand, anonymized before writing."""
+"""Capture LinkedIn pages that the user displays by hand, anonymized before writing."""
 
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import BrowserContext, CDPSession, Page, sync_playwright
+from playwright.sync_api import Error as PlaywrightError
 
 from openprospect.core.anonymize import Anonymized, anonymize_page
 
 TARGET_DIR = settings.BASE_DIR / "testdata" / "linkedin"
+TODO_FILE = settings.BASE_DIR / ".claude" / "tasks" / "TODO.md"
 
 # page.content() leaves shadow roots out. Closed ones cannot be detected.
 _SHADOW_HOSTS_JS = """() => {
@@ -26,15 +30,117 @@ _SHADOW_HOSTS_JS = """() => {
 }"""
 
 
+def guided_pages() -> list[tuple[str, str]]:
+    """(name, instruction) rows of the capture table in TODO.md."""
+    text = TODO_FILE.read_text(encoding="utf-8")
+    section = text.partition("## Captures LinkedIn")[2].partition("\n## ")[0]
+    return re.findall(r"^\|\s*`([a-z0-9_]+)`\s*\|\s*(.+?)\s*\|\s*$", section, re.MULTILINE)
+
+
 class Command(BaseCommand):
-    help = "Enregistre une page LinkedIn anonymisée dans testdata/linkedin/."
+    help = "Enregistre des pages LinkedIn anonymisées dans testdata/linkedin/."
 
     def add_arguments(self, parser) -> None:
-        parser.add_argument("name", help="ex. profile_connect")
+        parser.add_argument(
+            "name", nargs="?", help="ex. profile_connect. Sans nom : mode guidé."
+        )
 
-    def handle(self, *args, name: str, **options) -> None:
+    def handle(self, *args, name: str | None = None, **options) -> None:
+        if name is None:
+            self._guided()
+            return
         if not re.fullmatch(r"[a-z0-9_]+", name):
             raise CommandError("Nom invalide : minuscules, chiffres et « _ » uniquement.")
+        with self._browser() as context:
+            self.stdout.write(
+                "Connectez-vous si besoin, puis affichez la page à la main "
+                "(un seul onglet ouvert)."
+            )
+            input("Appuyez sur Entrée quand la page est affichée. ")
+            names = input(
+                "Noms à remplacer (personnes et entreprises visibles, séparés par des "
+                "virgules) : "
+            )
+            source, shadow_hosts = self._read(context.pages[-1])
+        self._save(name, source, shadow_hosts, names.split(","), set())
+
+    def _guided(self) -> None:
+        pages = guided_pages()
+        if not pages:
+            raise CommandError(f"Aucune page à capturer trouvée dans {TODO_FILE}.")
+        if all(self._target(name).exists() for name, _ in pages):
+            self.stdout.write("Toutes les pages sont déjà enregistrées.")
+            return
+        # Kept in memory only, for this run: they hold personal data.
+        names: list[str] = []
+        keep: set[str] = set()
+        sessions: dict[Page, CDPSession] = {}
+        with self._browser() as context:
+            self.stdout.write(
+                "Connectez-vous si besoin. Pour chaque page, affichez-la à la main dans le "
+                "navigateur puis revenez ici."
+            )
+            for number, (name, instruction) in enumerate(pages, 1):
+                heading = f"\n[{number}/{len(pages)}] {name}"
+                if self._target(name).exists():
+                    self.stdout.write(f"{heading} : déjà enregistrée.")
+                    continue
+                self.stdout.write(f"{heading}\nPage à afficher : {instruction}")
+                if not self._guided_capture(context, sessions, name, names, keep):
+                    break
+        missing = [name for name, _ in pages if not self._target(name).exists()]
+        if missing:
+            self.stdout.write(
+                f"\nReste à enregistrer : {', '.join(missing)}. Relancez la commande."
+            )
+        else:
+            self.stdout.write("\nToutes les pages sont enregistrées.")
+
+    def _guided_capture(
+        self,
+        context: BrowserContext,
+        sessions: dict[Page, CDPSession],
+        name: str,
+        names: list[str],
+        keep: set[str],
+    ) -> bool:
+        """Handle one page. Returns False to stop the whole run."""
+        while True:
+            answer = input("Entrée : enregistrer, p : passer, q : quitter. ").strip().lower()
+            if answer == "q":
+                return False
+            if answer == "p":
+                return True
+            if answer:
+                continue
+            try:
+                page = self._active_tab(context, sessions)
+                if page is None:
+                    self.stdout.write("Plus aucun onglet ouvert : arrêt.")
+                    return False
+                self.stdout.write(f"Onglet lu : {page.title()} ({page.url})")
+                source, shadow_hosts = self._read(page)
+            except PlaywrightError:
+                if not context.pages:
+                    self.stdout.write("Le navigateur est fermé : arrêt.")
+                    return False
+                self.stdout.write("Lecture impossible (page en cours de chargement ?).")
+                continue
+            break
+
+        if names:
+            self.stdout.write(f"Noms déjà mémorisés : {', '.join(names)}")
+        typed = input(
+            "Nouveaux noms à remplacer (personnes et entreprises visibles, séparés par des "
+            "virgules), Entrée si aucun : "
+        )
+        names += [n for n in (part.strip() for part in typed.split(",")) if n and n not in names]
+        self._save(name, source, shadow_hosts, names, keep)
+        return True
+
+    @contextmanager
+    def _browser(self) -> Iterator[BrowserContext]:
+        """Visible persistent Chromium. Opening LinkedIn is the only navigation ever made."""
         profile_dir = settings.DATA_DIR / "browser" / "default"
         with sync_playwright() as playwright:
             context = playwright.chromium.launch_persistent_context(
@@ -43,20 +149,51 @@ class Command(BaseCommand):
             try:
                 page = context.pages[0] if context.pages else context.new_page()
                 page.goto("https://www.linkedin.com/")
-                self.stdout.write(
-                    "Connectez-vous si besoin, puis affichez la page à la main "
-                    "(un seul onglet ouvert)."
-                )
-                input("Appuyez sur Entrée quand la page est affichée. ")
-                names = input(
-                    "Noms à remplacer (personnes et entreprises visibles, séparés par des "
-                    "virgules) : "
-                )
-                source = context.pages[-1].content()
-                shadow_hosts = context.pages[-1].evaluate(_SHADOW_HOSTS_JS)
+                yield context
             finally:
                 context.close()
 
+    def _active_tab(
+        self, context: BrowserContext, sessions: dict[Page, CDPSession]
+    ) -> Page | None:
+        # A round trip lets Playwright learn about tabs opened while input() was blocking.
+        for page in list(context.pages):
+            with suppress(PlaywrightError):
+                page.title()
+        pages = [page for page in context.pages if not page.is_closed()]
+        if len(pages) <= 1:
+            return pages[0] if pages else None
+        for page in pages:
+            if page not in sessions:
+                # Playwright makes every tab claim the focus: stop that to see the real one.
+                sessions[page] = context.new_cdp_session(page)
+                sessions[page].send("Emulation.setFocusEmulationEnabled", {"enabled": False})
+        focused = [page for page in pages if page.evaluate("document.hasFocus()")]
+        if len(focused) == 1:
+            return focused[0]
+        self.stdout.write("Plusieurs onglets ouverts, l'onglet actif n'est pas identifiable :")
+        for number, page in enumerate(pages, 1):
+            self.stdout.write(f"  {number}. {page.title()} ({page.url})")
+        while True:
+            answer = input("Numéro de l'onglet à lire : ").strip()
+            if answer.isdecimal() and 0 < int(answer) <= len(pages):
+                return pages[int(answer) - 1]
+
+    def _read(self, page: Page) -> tuple[str, list[str]]:
+        return page.content(), page.evaluate(_SHADOW_HOSTS_JS)
+
+    def _target(self, name: str):
+        return TARGET_DIR / f"{name}.html"
+
+    def _save(
+        self,
+        name: str,
+        source: str,
+        shadow_hosts: list[str],
+        names: list[str],
+        keep: set[str],
+    ) -> None:
+        """Anonymize, ask about replaced labels (added to keep), then write."""
         if shadow_hosts:
             self.stdout.write(
                 self.style.WARNING(
@@ -65,13 +202,13 @@ class Command(BaseCommand):
                     "n'est PAS enregistré."
                 )
             )
-        names = names.split(",")
-        result = anonymize_page(source, names)
-        if keep := self._ask_labels_to_keep(result):
+        result = anonymize_page(source, names, keep)
+        if chosen := self._ask_labels_to_keep(result):
+            keep.update(chosen)
             result = anonymize_page(source, names, keep)
 
         TARGET_DIR.mkdir(parents=True, exist_ok=True)
-        target = TARGET_DIR / f"{name}.html"
+        target = self._target(name)
         target.write_text(result.html, encoding="utf-8")
         self.stdout.write(self.style.SUCCESS(f"Enregistré : {target}"))
         self.stdout.write(
