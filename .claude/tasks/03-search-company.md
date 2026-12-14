@@ -1,0 +1,38 @@
+# Brique 03 : recherche et entreprise
+
+**Objectif** : trouver des profils par la recherche LinkedIn, et vérifier si une entreprise a déjà certains postes.
+
+**Prérequis** : brique 00 fusionnée ; captures `search_*` et `company_*`. Sans elles, faire l'étape 1 et s'arrêter.
+
+**À lire** : `docs/CONTRACTS.md`, `docs/DATA-MODEL.md`, leçons L-001 et L-002.
+
+**Fichiers autorisés** : `openprospect/search/`, sections `SEARCH` et `COMPANY` de `selectors.py`, `tests/search/`.
+
+## Étapes
+
+- [ ] **1. `api.py`** : `build_search_url` encode une requête texte en recherche « Personnes ». Le lieu n'est pas un filtre d'URL, car LinkedIn attend un identifiant interne : il est filtré au pré-tri, ou par une URL collée avec ses filtres. `validate_search_url` n'accepte que `https://www.linkedin.com/search/results/people/`.
+- [ ] **2. Lecture d'une page** : `parse_search(page) -> list[SearchCard]`. URL de profil normalisée, sans paramètres. Les cartes anonymes (« Utilisateur LinkedIn ») sont ignorées.
+- [ ] **3. Handler `search_page`.** Ignore les personnes exclues, déjà invitées ou déjà dans la campagne. Crée les leads, applique `prescreen` (brique 04, simulée dans les tests), passe les refusés en `skipped`. Met à jour `next_page` et `collected_count` dans la même transaction. Chaque lead garde sa `source`. Source `done` si la page est vide ou le plafond atteint : passer alors à la suivante par `position`, en ignorant celles en pause.
+- [ ] **4. Distinguer « aucun résultat » et « page illisible ».** Le premier termine la source. Le second est une erreur.
+- [ ] **5. Handler `check_company`.** Traite le critère `criterion_id` de la version courante du scénario : `company_has_title`, `company_lacks_title` ou `company_size`. Il constate les faits (`found`, `not_found`, `unknown`, effectif) ; c'est `qualify` qui en tire le verdict. Réutilise un `CompanyCheck` de moins de 30 jours. Sinon ouvre l'onglet « Personnes » de l'entreprise avec les postes en mots-clés, en **une seule page**.
+  - `found` : au moins un membre dont le titre visible contient un des postes.
+  - `not_found` : la page indique clairement zéro résultat.
+  - `unknown` : pas de page entreprise, effectif masqué, résultats sans titre correspondant, ou doute.
+  - Vérifier sur les captures comment la page combine plusieurs mots-clés. Si elle ne gère pas « OU », s'arrêter et présenter les options : chaque page supplémentaire consomme le quota de visites.
+
+## Tests obligatoires
+
+- Extraction de `search_results` ; `search_empty` termine la source ; page inattendue en erreur.
+- Relancer la même page ne crée aucun doublon.
+- Requête avec guillemets, `OR`, accents et `&` correctement encodée.
+- Deux sources : la seconde démarre quand la première finit ; une source en pause est sautée.
+- Les trois résultats de `check_company` ; le cache évite toute navigation.
+- URL refusées : autre domaine, recherche d'entreprises, `javascript:`.
+
+## Interdits
+
+Deviner un identifiant géographique. Ouvrir les profils depuis la recherche. Accès à LinkedIn par l'agent.
+
+## Terminé quand
+
+Tests et ruff passent, et une source simulée de 3 pages se termine avec les bons leads.
