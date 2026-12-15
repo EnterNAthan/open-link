@@ -44,3 +44,14 @@ Deviner un identifiant géographique. Ouvrir les profils depuis la recherche. Ac
 ## Terminé quand
 
 Tests et ruff passent, et une source simulée de 3 pages se termine avec les bons leads.
+
+## Décisions et état (session du 2026-12-15)
+
+- Étapes 1 à 5 faites. 598 tests et `ruff check .` passent. Le test final (source simulée de 3 pages) est `test_a_three_page_source_ends_with_the_right_leads`.
+- `collected_count` compte aussi les leads écartés au pré-tri : le plafond borne les cartes lues.
+- Un lead déjà présent, exclu ou déjà invité ne compte pas. Les cartes anonymes sont ignorées.
+- Page de recherche illisible : `UnreadablePage` (le worker réessaie, puis compte l'erreur). Page entreprise illisible : `unknown`.
+- `check_company` suit le parcours constaté le 15/12/2026 : ouvrir `<entreprise>/people/`, lire `member_count` (enregistré pour tous les critères), puis pour les postes cliquer dans « Search associated members by keyword » (trouvé par nom accessible, FR et EN), saisir `"A" OR "B"` avec `press_sequentially`, Entrée, attendre la redirection, `browser.check()`, lire la page. `company_size` : aucune saisie.
+- URL finale hors `/search/results/people/` ou sans `currentCompany` non vide : `unknown`, même si des profils correspondent. Même résultat si le champ est absent ou si la redirection n'arrive pas.
+- `public_id_of` retourne l'identifiant décodé (`unquote`) ; `profile_url` reste encodée.
+- La clé du `CompanyCheck` est `company_url` telle que stockée sur le lead (pas normalisée), sinon `qualify` ne retrouverait pas le contrôle.
