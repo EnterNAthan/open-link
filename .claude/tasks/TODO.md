@@ -45,9 +45,10 @@ Les agents n'ont pas accès à LinkedIn. Sans vraies pages, ils inventeraient le
 | `invite_modal` | fenêtre ouverte après « Se connecter », sans envoyer |
 | `search_results` | recherche « Personnes », page 1 |
 | `search_empty` | recherche sans résultat |
-| `company_found` | entreprise, onglet « Personnes », recherche « devops » avec résultats |
+| `company_found` | recherche « devops » lancée depuis l'onglet « Personnes » d'une entreprise (LinkedIn renvoie vers la recherche filtrée sur elle), avec résultats |
 | `company_none` | même page, sans résultat |
 | `connections` | liste de mes relations |
+| `company_people` | onglet « Personnes » d'une entreprise, avant toute recherche |
 
 CAPTCHA, vérification et restriction ne se provoquent pas : les tests utilisent des pages simulées.
 
