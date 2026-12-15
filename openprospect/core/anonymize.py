@@ -210,6 +210,14 @@ class Anonymizer:
 
     def token(self, value: str) -> str:
         """Technical attribute value: keep it, minus identifiers and known personal data."""
+        # First, and even glued to other words: LinkedIn builds ids such as "cardsjane-doe-1a2b".
+        # Short or single-word company slugs are left out: they match ordinary words.
+        people = self.fakes.values.get("in", {})
+        companies = self.fakes.values.get("company", {})
+        slugs = {s: f for s, f in companies.items() if "-" in s}
+        slugs |= {s: f for s, f in people.items() if "-" in s or len(s) >= 6}
+        for slug in sorted(slugs, key=len, reverse=True):
+            value = re.sub(re.escape(slug), slugs[slug], value, flags=re.IGNORECASE)
         value = re.sub(
             r"urn:li:[\w:\-(),.]+",
             lambda m: self.fakes.get("urn", m[0], "urn:li:fictif:{}"),

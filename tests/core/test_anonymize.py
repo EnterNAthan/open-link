@@ -65,3 +65,25 @@ def test_without_any_name_given_the_page_is_still_anonymized():
 
     for secret in ("jeanne", "zorglub", "directrice"):
         assert secret not in result
+
+
+def test_profile_slug_glued_to_a_technical_id_is_replaced():
+    source = (
+        '<a href="/in/jeanne-martin-6a1234567/">x</a>'
+        '<div id="profileCardsActivityjeanne-martin-6a1234567"></div>'
+        '<div id="Cardjeanne-martin-6a1234567_content"></div>'
+    )
+    result = anonymize(source, ["Jeanne Martin"]).casefold()
+    assert "jeanne" not in result and "martin" not in result
+    assert 'id="profilecardsactivitypersonne-1"' in result
+
+
+def test_profile_slug_without_hyphen_is_replaced_too():
+    source = (
+        '<a href="/in/jeannemartincb/">x</a><a href="/company/linkedin/">y</a>'
+        '<div id="profileCardsActivityjeannemartincb"></div>'
+        '<div id="com.linkedin.sdui.card"></div>'
+    )
+    result = anonymize(source, ["Jeanne Martin"])
+    assert 'id="profileCardsActivitypersonne-1"' in result
+    assert "jeanne" not in result.casefold()

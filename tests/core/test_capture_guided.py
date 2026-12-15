@@ -10,6 +10,7 @@ from openprospect.core.management.commands import capture_page
 ALL_PAGES = [
     "profile_connect", "profile_more", "profile_pending", "profile_connected", "invite_modal",
     "search_results", "search_empty", "company_found", "company_none", "connections",
+    "company_people",
 ]
 
 FIRST = """<h1>Jeanne Martin</h1><button>Invitation en attente</button>
@@ -89,7 +90,7 @@ def test_guided_run_reuses_names_and_labels_and_only_reads(guided):
     assert state.launches == 1
     assert state.requests == ["https://www.linkedin.com/"]
     assert "profil avec bouton « Se connecter » visible" in state.output
-    assert "[4/10] profile_connected" in state.output and "[5/10]" not in state.output
+    assert "[4/11] profile_connected" in state.output and "[5/11]" not in state.output
     assert "Reste à enregistrer : profile_pending, profile_connected" in state.output
 
 
@@ -101,7 +102,7 @@ def test_guided_run_skips_saved_pages(guided):
 
     assert (guided.target / "profile_connect.html").read_text(encoding="utf-8") == "earlier"
     assert (guided.target / "profile_more.html").exists()
-    assert "[2/10] profile_more" in state.output
+    assert "[2/11] profile_more" in state.output
 
 
 def test_guided_run_with_everything_saved_opens_no_browser(guided):

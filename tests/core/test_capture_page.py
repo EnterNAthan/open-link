@@ -93,3 +93,19 @@ def test_command_does_not_warn_without_shadow_dom(run_capture):
 
     assert "shadow DOM" not in output
     assert len(prompts) == 2  # nothing replaced, nothing to choose
+
+
+def test_hidden_elements_are_marked_without_touching_the_page(chromium):
+    page = chromium.new_page()
+    page.set_content(
+        "<style>.x{display:none}.y{visibility:hidden}</style>"
+        '<p class="x">· 1st<b>in</b></p><p>· 2nd</p><p class="y">z</p>'
+    )
+    before = page.content()
+    source, _ = capture_page.Command()._read(page)
+    assert page.content() == before
+    html = anonymize_page(source).html
+    assert '<p class="x" data-capture-hidden="true">· 1st' in html
+    assert "<p>· 2nd</p>" in html
+    assert '<p class="y" data-capture-hidden="true">' in html
+    assert html.count("data-capture-hidden") == 2  # only the topmost hidden element

@@ -30,6 +30,26 @@ _SHADOW_HOSTS_JS = """() => {
 }"""
 
 
+# Styles are not saved, yet LinkedIn keeps hidden texts in the page ("1st" next to "2nd"):
+# mark them. Done on an inert copy, the displayed page is never modified.
+_SOURCE_JS = """() => {
+    const copy = document.implementation.createHTMLDocument('');
+    const root = copy.importNode(document.documentElement, true);
+    const originals = document.documentElement.querySelectorAll('*');
+    const copies = root.querySelectorAll('*');
+    const hidden = new Set();
+    originals.forEach((element, index) => {
+        const style = getComputedStyle(element);
+        if (style.display !== 'none' && style.visibility !== 'hidden') return;
+        hidden.add(element);
+        if (document.body.contains(element) && !hidden.has(element.parentElement)) {
+            copies[index].setAttribute('data-capture-hidden', 'true');
+        }
+    });
+    return '<!DOCTYPE html>' + root.outerHTML;
+}"""
+
+
 def guided_pages() -> list[tuple[str, str]]:
     """(name, instruction) rows of the capture table in TODO.md."""
     text = TODO_FILE.read_text(encoding="utf-8")
@@ -180,7 +200,7 @@ class Command(BaseCommand):
                 return pages[int(answer) - 1]
 
     def _read(self, page: Page) -> tuple[str, list[str]]:
-        return page.content(), page.evaluate(_SHADOW_HOSTS_JS)
+        return page.evaluate(_SOURCE_JS), page.evaluate(_SHADOW_HOSTS_JS)
 
     def _target(self, name: str):
         return TARGET_DIR / f"{name}.html"
