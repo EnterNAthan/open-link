@@ -78,11 +78,12 @@ def _setting(account: Account, key: str, default):
 
 
 def update_limits(account: Account, values: dict) -> None:
-    """All or nothing. ValueError messages are shown to the user."""
+    """All or nothing. None removes a setting. ValueError messages are shown to the user."""
     for key, value in values.items():
-        if not _is_valid(key, value):
+        if value is not None and not _is_valid(key, value):
             raise ValueError(f"Réglage refusé, hors des bornes autorisées : {key} = {value!r}")
     merged = {**(account.limits if isinstance(account.limits, dict) else {}), **values}
+    merged = {key: value for key, value in merged.items() if value is not None}
     low = merged.get("delay_min_seconds", bounds.DELAY_MIN_SECONDS)
     high = merged.get("delay_max_seconds", bounds.DELAY_MAX_SECONDS)
     if low > high:
