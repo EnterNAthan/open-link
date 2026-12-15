@@ -1,0 +1,45 @@
+{% extends "web/base.html" %}
+{% load web_tags %}
+{% block title %}{{ lead.full_name }}{% endblock %}
+{% block content %}
+<h1>{{ lead.full_name|default:lead.public_id }}</h1>
+<p>{{ lead.headline }}<br>{{ lead.company_name }}{% if lead.company_name and lead.location %} · {% endif %}{{ lead.location }}</p>
+<p>
+  {% if lead.profile_url|linkedin_url %}<a href="{{ lead.profile_url|linkedin_url }}" target="_blank" rel="noopener noreferrer">Profil LinkedIn</a>{% endif %}
+  {% if lead.company_url|linkedin_url %} · <a href="{{ lead.company_url|linkedin_url }}" target="_blank" rel="noopener noreferrer">Entreprise</a>{% endif %}
+</p>
+<p><span class="badge">{{ lead.status|label:"lead_status" }}</span> <span class="badge">{{ lead.verdict|label:"verdict" }}</span>
+  {% if invitation %}<span class="badge">Invitation : {{ invitation.status|label:"invitation_status" }}</span>{% endif %}</p>
+{% if lead.status_reason %}<p>{{ lead.status_reason }}</p>{% endif %}
+<p><small>Campagne <a href="{% url 'campaign_detail' lead.campaign.pk %}">{{ lead.campaign.name }}</a> · collecté le {{ lead.collected_at|date:"d/m/Y" }}{% if lead.source %} · recherche « {{ lead.source.label }} »{% endif %}</small></p>
+
+<div class="actions">
+  <form method="post" action="{% url 'lead_approve' lead.pk %}">{% csrf_token %}<button>Valider l'invitation</button></form>
+  <form method="post" action="{% url 'lead_reject' lead.pk %}">{% csrf_token %}<button class="quiet">Écarter</button></form>
+  <form method="post" action="{% url 'lead_keep' lead.pk %}">{% csrf_token %}<button class="quiet">{% if lead.keep %}Ne plus conserver{% else %}Conserver{% endif %}</button></form>
+  <a href="{% url 'lead_export' lead.pk %}">Exporter en CSV</a>
+  <a class="red-link" href="{% url 'lead_delete' lead.pk %}">Supprimer</a>
+</div>
+
+<h2>Pourquoi ce verdict</h2>
+{% if latest %}
+<p><b>{{ latest.score }}/100</b> · {{ latest.mode|label:"qualification_mode" }} · {{ latest.reason }}</p>
+{% if latest.signals %}<ul>{% for signal in latest.signals %}<li>{{ signal }}</li>{% endfor %}</ul>{% endif %}
+{% else %}<p>Pas encore jugé.</p>{% endif %}
+<form method="post" action="{% url 'lead_verdict' lead.pk %}" class="card">{% csrf_token %}{% include "web/_form.html" with form=verdict_form %}<button>Changer le verdict</button></form>
+
+<h2>Profil lu</h2>
+{% if profile %}
+  {% if profile.about %}<p>{{ profile.about|linebreaksbr }}</p>{% endif %}
+  {% if profile.current_position.title %}<p>Poste actuel : {{ profile.current_position.title }}{% if profile.current_position.company %} chez {{ profile.current_position.company }}{% endif %}</p>{% endif %}
+  <ul>{% for item in profile.experiences %}<li>{{ item.title }} · {{ item.company }} <small>{{ item.period }}</small></li>{% endfor %}</ul>
+{% else %}<p>Le profil n'a pas encore été lu.</p>{% endif %}
+
+<h2>Historique</h2>
+<ul class="log">
+  {% for item in qualifications %}<li><time>{{ item.created_at|date:"d/m H:i" }}</time> {{ item.mode|label:"qualification_mode" }} : {{ item.verdict|label:"verdict" }} ({{ item.score }}) {{ item.reason }}</li>{% endfor %}
+  {% for entry in activities %}<li class="level-{{ entry.level }}"><time>{{ entry.created_at|date:"d/m H:i" }}</time> {{ entry.message }}</li>{% endfor %}
+  {% if invitation.sent_at %}<li><time>{{ invitation.sent_at|date:"d/m H:i" }}</time> Invitation envoyée</li>{% endif %}
+  {% if invitation.accepted_at %}<li><time>{{ invitation.accepted_at|date:"d/m H:i" }}</time> Invitation acceptée</li>{% endif %}
+</ul>
+{% endblock %}

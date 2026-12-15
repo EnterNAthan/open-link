@@ -1,0 +1,11 @@
+{% extends "web/base.html" %}
+{% block title %}Réglages{% endblock %}
+{% block content %}
+<h1>Réglages</h1>
+<p class="notice warning">Mettez Waalaxy et les autres outils d'automatisation en pause : les limites d'open-prospect ne voient que ses propres actions.</p>
+<h2>Limites</h2>
+<form method="post" action="{% url 'preferences_limits' %}" class="card" novalidate>{% csrf_token %}{% include "web/_form.html" %}<button>Enregistrer les limites</button></form>
+<h2>Clé API</h2>
+<p>{% if has_key %}Une clé est enregistrée. Elle n'est jamais réaffichée.{% else %}Aucune clé. L'outil fonctionne sans, avec la saisie manuelle.{% endif %}</p>
+<form method="post" action="{% url 'preferences_api_key' %}" class="card">{% csrf_token %}{% include "web/_form.html" with form=key_form %}<button>Enregistrer la clé</button></form>
+{% endblock %}

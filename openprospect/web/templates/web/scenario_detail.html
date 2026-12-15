@@ -1,0 +1,39 @@
+{% extends "web/base.html" %}
+{% block title %}{{ scenario.name }}{% endblock %}
+{% block content %}
+<h1>{{ scenario.name }}</h1>
+<form method="post" action="{% url 'scenario_duplicate' scenario.pk %}">{% csrf_token %}<button class="quiet">Dupliquer ce scénario</button></form>
+
+<h2>Critères {% if version %}<small>version {{ version.number }}</small>{% endif %}</h2>
+<ul class="list">
+{% for criterion in criteria %}
+  <li class="card">{% include "web/_criteria.html" %}
+    <div class="actions">
+      <a href="{% url 'criterion_edit' scenario.pk criterion.id %}">Modifier</a>
+      <form method="post" action="{% url 'criterion_delete' scenario.pk criterion.id %}">{% csrf_token %}<button class="quiet">Supprimer</button></form>
+    </div></li>
+{% empty %}<li>Aucun critère.</li>{% endfor %}
+</ul>
+<form method="get" action="{% url 'criterion_add' scenario.pk %}" class="card inline">
+  <label for="kind">Ajouter un critère</label>
+  <select id="kind" name="kind">{% for value, text in kinds %}<option value="{{ value }}">{{ text }}</option>{% endfor %}</select>
+  <button>Ajouter</button>
+</form>
+
+<h2>Informations</h2>
+<form method="post" class="card">{% csrf_token %}{% include "web/_form.html" %}<button>Enregistrer</button></form>
+
+{% if has_key %}
+<form method="post" action="{% url 'scenario_draft' %}" class="card">{% csrf_token %}
+  <input type="hidden" name="scenario" value="{{ scenario.pk }}">
+  <div class="field"><label for="ai">Décrivez la personne que vous cherchez</label><textarea id="ai" name="description" rows="4" required>{{ scenario.description }}</textarea></div>
+  <button class="quiet">Proposer des critères</button>
+</form>
+{% endif %}
+
+<h2>Historique des versions</h2>
+{% for item, past in history %}
+<details><summary>Version {{ item.number }} · {{ item.created_at|date:"d/m/Y H:i" }} · seuil {{ item.threshold }}</summary>
+  <ul>{% for criterion in past %}<li>{% include "web/_criteria.html" %}</li>{% endfor %}</ul></details>
+{% endfor %}
+{% endblock %}

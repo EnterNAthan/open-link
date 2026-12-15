@@ -84,6 +84,7 @@ def monthly_usage(account: Account, now: datetime) -> MonthlyUsage
     # MonthlyUsage(searches: int, company_checks: int, warning_at, paused_until, resets_at)
 def next_monthly_reset(now: datetime) -> datetime   # le 1er à minuit, America/Los_Angeles
 def update_limits(account: Account, values: dict) -> None   # ValueError hors bornes
+    # une valeur None supprime la clé (retour au défaut) ; les clés absentes sont conservées
 ```
 
 Le worker appelle `record` **avant** le handler pour chaque action du registre, sauf `invite` : un crash compte l'action. `send_invite` appelle lui-même `record(account, "invite", now)` **juste avant le clic d'envoi**, car un profil refusé au contrôle ne doit pas consommer d'invitation. Rien n'est enregistré comme `invite` en `DRY_RUN`.

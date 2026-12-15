@@ -1,0 +1,47 @@
+{% extends "web/base.html" %}
+{% load web_tags %}
+{% block title %}{{ campaign.name }}{% endblock %}
+{% block content %}
+<h1>{{ campaign.name }} <span class="badge">{{ campaign.status|label:"campaign_status" }}</span></h1>
+{% for warning in warnings %}<p class="notice warning">{{ warning }}</p>{% endfor %}
+<div class="actions">
+  {% if campaign.status == "active" %}
+  <form method="post" action="{% url 'campaign_pause' campaign.pk %}">{% csrf_token %}<button class="danger">Mettre la campagne en pause</button></form>
+  {% endif %}
+  {% if campaign.status != "archived" %}
+  <form method="post" action="{% url 'campaign_start' campaign.pk %}">{% csrf_token %}<button>Lancer la collecte</button></form>
+  <form method="post" action="{% url 'campaign_requalify' campaign.pk %}">{% csrf_token %}<button class="quiet">Relancer les qualifications en échec</button></form>
+  <form method="post" action="{% url 'campaign_archive' campaign.pk %}">{% csrf_token %}<button class="quiet">Archiver</button></form>
+  {% endif %}
+  <a href="{% url 'lead_batch' %}?campaign={{ campaign.pk }}">Leads à valider</a>
+</div>
+
+<h2>Recherches</h2>
+<form method="post" action="{% url 'campaign_propose' campaign.pk %}">{% csrf_token %}
+  <button>{% if sources %}Proposer de nouvelles recherches{% else %}Proposer des recherches{% endif %}</button></form>
+<ul class="list">
+{% for source, yield in sources %}
+  <li class="card">
+    <strong>{{ source.label }}</strong> <span class="badge">{{ source.status|label:"source_status" }}</span>
+    {% if source.query %}<div><code>{{ source.query }}</code></div>{% endif %}
+    {% if source.search_url|linkedin_url %}<a href="{{ source.search_url|linkedin_url }}" target="_blank" rel="noopener noreferrer">Voir sur LinkedIn</a>{% endif %}
+    <div><small>Plafond {{ source.max_profiles }} · {% if yield %}trouvés {{ yield.collected }}, invités {{ yield.invited }}, acceptés {{ yield.accepted }}, qualifiés {{ yield.qualified }}{% else %}trouvés {{ source.collected_count }}, rendement détaillé indisponible{% endif %}</small></div>
+    <div class="actions">
+      <form method="post" action="{% url 'source_move' source.pk 'up' %}">{% csrf_token %}<button class="quiet" aria-label="Monter">↑</button></form>
+      <form method="post" action="{% url 'source_move' source.pk 'down' %}">{% csrf_token %}<button class="quiet" aria-label="Descendre">↓</button></form>
+      <a href="{% url 'source_edit' source.pk %}">Modifier</a>
+      {% if source.status != "done" %}
+      <form method="post" action="{% url 'source_toggle' source.pk %}">{% csrf_token %}<button class="quiet">{% if source.status == "paused" or source.status == "failed" %}Réactiver{% else %}Mettre en pause{% endif %}</button></form>
+      {% endif %}
+      <form method="post" action="{% url 'source_delete' source.pk %}">{% csrf_token %}<button class="quiet">Supprimer</button></form>
+    </div>
+  </li>
+{% empty %}<li>Aucune recherche pour le moment.</li>{% endfor %}
+</ul>
+
+<h2>Ajouter une recherche</h2>
+<form method="post" action="{% url 'source_add' campaign.pk %}" class="card">{% csrf_token %}{% include "web/_form.html" with form=source_form %}<button>Ajouter</button></form>
+
+<h2>Réglages de la campagne</h2>
+<form method="post" class="card">{% csrf_token %}{% include "web/_form.html" %}<button>Enregistrer</button></form>
+{% endblock %}

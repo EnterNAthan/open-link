@@ -1,0 +1,33 @@
+{% load static web_tags %}<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="htmx-config" content='{"allowEval": false, "includeIndicatorStyles": false}'>
+  <title>{% block title %}Tableau de bord{% endblock %} · open-prospect</title>
+  <link rel="stylesheet" href="{% static 'web/app.css' %}">
+  <script src="{% static 'web/htmx.min.js' %}" defer></script>
+  <script src="{% static 'web/app.js' %}" defer></script>
+</head>
+<body>
+  {% if user.is_authenticated %}
+  <header>
+    <strong>open-prospect</strong>
+    <nav>
+      <a href="{% url 'dashboard' %}">Tableau de bord</a>
+      <a href="{% url 'scenario_list' %}">Scénarios</a>
+      <a href="{% url 'campaign_list' %}">Campagnes</a>
+      <a href="{% url 'lead_list' %}">Leads</a>
+      <a href="{% url 'lead_batch' %}">À valider</a>
+      <a href="{% url 'preferences' %}">Réglages</a>
+    </nav>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="quiet">Se déconnecter</button></form>
+  </header>
+  {% status_banner %}
+  {% endif %}
+  <main>
+    {% for message in messages %}<p class="notice {{ message.tags }}">{{ message }}</p>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

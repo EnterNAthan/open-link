@@ -1,0 +1,20 @@
+{% extends "web/base.html" %}
+{% block title %}Critères proposés{% endblock %}
+{% block content %}
+<h1>Critères proposés</h1>
+<p>Relisez-les. Vous pourrez modifier chacun après l'enregistrement.</p>
+{% if questions %}<div class="alert orange"><p>Points à préciser dans la description :</p><ul>{% for question in questions %}<li>{{ question }}</li>{% endfor %}</ul></div>{% endif %}
+<ul class="list">{% for criterion in criteria %}<li class="card">{% include "web/_criteria.html" %}</li>{% endfor %}</ul>
+<form method="post" action="{% url 'scenario_draft_save' %}" class="card">{% csrf_token %}
+  <input type="hidden" name="spec" value="{{ spec_json }}">
+  {% if scenario %}<input type="hidden" name="scenario" value="{{ scenario.pk }}">
+  {% else %}<div class="field"><label for="name">Nom du scénario</label><input id="name" name="name" maxlength="200" required></div>{% endif %}
+  <div class="field"><label for="d">Description</label><textarea id="d" name="description" rows="4">{{ description }}</textarea></div>
+  <button>Enregistrer ces critères</button>
+</form>
+<form method="post" action="{% url 'scenario_draft' %}" class="card">{% csrf_token %}
+  {% if scenario %}<input type="hidden" name="scenario" value="{{ scenario.pk }}">{% endif %}
+  <div class="field"><label for="r">Préciser la description et recommencer</label><textarea id="r" name="description" rows="4">{{ description }}</textarea></div>
+  <button class="quiet">Proposer à nouveau</button>
+</form>
+{% endblock %}

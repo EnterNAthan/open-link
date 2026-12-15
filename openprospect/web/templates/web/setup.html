@@ -1,0 +1,11 @@
+{% extends "web/base.html" %}
+{% block title %}Premier lancement{% endblock %}
+{% block content %}
+<h1>Bienvenue</h1>
+<div class="alert orange">
+  <p>Automatiser des actions sur LinkedIn est contraire à ses conditions d'utilisation. N'utilisez pas cet outil sur un compte dont votre activité dépend entièrement.</p>
+  <p>Mettez Waalaxy et les autres outils en pause : les volumes s'additionnent.</p>
+</div>
+<p>Créez le compte administrateur. Ce n'est <strong>pas</strong> votre mot de passe LinkedIn.</p>
+<form method="post" class="card">{% csrf_token %}{% include "web/_form.html" %}<button>Créer le compte</button></form>
+{% endblock %}

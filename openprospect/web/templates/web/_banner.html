@@ -1,0 +1,29 @@
+{% load web_tags %}<div id="banner" hx-get="{% url 'banner_partial' %}" hx-trigger="every 10s" hx-swap="outerHTML">
+  <div class="statusbar">
+    <span class="badge status-{{ account.status }}">{{ account.status|label:"account_status" }}</span>
+    {% if dry_run %}<span class="badge dry">DRY_RUN : rien n'est envoyé</span>
+    {% else %}<span class="badge real">Mode réel : les invitations partent</span>{% endif %}
+    {% if account.status == "disconnected" %}
+      <form method="post" action="{% url 'account_browser' %}">{% csrf_token %}<button class="quiet">Connecter LinkedIn</button></form>
+    {% endif %}
+    {% if account.status == "paused" %}
+      <form method="post" action="{% url 'account_resume' %}">{% csrf_token %}<button>Reprendre</button></form>
+    {% elif account.status != "blocked" %}
+      <form method="post" action="{% url 'account_pause' %}">{% csrf_token %}<button class="danger">Mettre en pause</button></form>
+    {% endif %}
+  </div>
+  {% if account.status == "blocked" %}
+  <div class="alert red" role="alert">
+    <p><strong>Tout est arrêté.</strong> {{ account.block_reason|label:"block_reason" }}</p>
+    {% if block_alert %}<p>{{ block_alert.message }}</p>{% endif %}
+    <p>Ouvrez le navigateur, vérifiez votre compte, puis reprenez.</p>
+    <div class="actions">
+      <form method="post" action="{% url 'account_browser' %}">{% csrf_token %}<button>Ouvrir le navigateur</button></form>
+      <form method="post" action="{% url 'account_resume' %}">{% csrf_token %}<button class="quiet">Reprendre</button></form>
+    </div>
+  </div>
+  {% endif %}
+  {% if searches_paused_until %}
+  <div class="alert orange">Recherches en pause jusqu'au {{ searches_paused_until|date:"d/m/Y H:i" }}, les invitations continuent.</div>
+  {% endif %}
+</div>

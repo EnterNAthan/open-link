@@ -1,0 +1,9 @@
+{% extends "web/base.html" %}
+{% block title %}Connexion{% endblock %}
+{% block content %}
+<h1>Connexion</h1>
+<form method="post" class="card">{% csrf_token %}{% include "web/_form.html" %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <button>Se connecter</button>
+</form>
+{% endblock %}

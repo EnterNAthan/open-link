@@ -1,0 +1,25 @@
+{% load web_tags %}<div hx-get="{% url 'dashboard_partial' %}" hx-trigger="every 10s" hx-swap="outerHTML">
+  <h2>Pipeline</h2>
+  <ul class="counters">
+    {% for value, total in statuses %}<li><a href="{% url 'lead_list' %}?status={{ value }}"><b>{{ total }}</b>{{ value|label:"lead_status" }}</a></li>{% endfor %}
+  </ul>
+  <h2>Verdicts</h2>
+  <ul class="counters">
+    {% for value, total in verdicts %}<li><a href="{% url 'lead_list' %}?verdict={{ value }}"><b>{{ total }}</b>{{ value|label:"verdict" }}</a></li>{% endfor %}
+  </ul>
+  <h2>Limites</h2>
+  <ul class="gauges">
+    {% for item in usage %}
+    <li><span>{{ item.name|label:"usage" }}</span><progress value="{{ item.used }}" max="{{ item.limit }}"></progress><span>{{ item.used }} / {{ item.limit }}</span></li>
+    {% endfor %}
+  </ul>
+  <h2>Ce mois-ci</h2>
+  <p>Recherches : <b>{{ monthly.searches }}</b> · Vérifications d'entreprise : <b>{{ monthly.company_checks }}</b> · Remise à zéro le {{ monthly.resets_at|date:"d/m/Y H:i" }}</p>
+  {% if monthly.warning_at %}<p class="notice warning">LinkedIn a signalé que la limite mensuelle approche : rythme réduit.</p>{% endif %}
+  <h2>Activité récente</h2>
+  <ul class="log">
+    {% for entry in activities %}
+    <li class="level-{{ entry.level }}"><time>{{ entry.created_at|date:"d/m H:i" }}</time> {{ entry.message }}{% if entry.lead %} · <a href="{% url 'lead_detail' entry.lead.pk %}">{{ entry.lead.full_name }}</a>{% endif %}</li>
+    {% empty %}<li>Rien pour le moment.</li>{% endfor %}
+  </ul>
+</div>

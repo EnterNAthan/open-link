@@ -1,0 +1,41 @@
+{% extends "web/base.html" %}
+{% load web_tags %}
+{% block title %}À valider{% endblock %}
+{% block content %}
+<h1>Leads à valider <small>{{ page.paginator.count }}</small></h1>
+<form method="get" class="card inline">
+  <label for="campaign">Campagne</label>
+  <select id="campaign" name="campaign"><option value="">Toutes</option>
+    {% for item in campaigns %}<option value="{{ item.pk }}" {% if item.pk|stringformat:"d" == campaign %}selected{% endif %}>{{ item.name }}</option>{% endfor %}</select>
+  <button class="quiet">Filtrer</button>
+</form>
+<p><small>Rythme actuel : {{ per_day }} invitations par jour ouvré, {{ per_week }} sur 7 jours.</small></p>
+{% if page.object_list %}
+<form method="post" data-batch data-per-day="{{ per_day }}" data-per-week="{{ per_week }}">{% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <label><input type="checkbox" data-select-all> Tout sélectionner sur cette page</label>
+  <table>
+    <thead><tr><th></th><th>Nom</th><th>Titre</th><th>Entreprise</th><th>Lieu</th><th>Verdict</th><th>Profil</th></tr></thead>
+    <tbody>
+    {% for lead in page %}
+      <tr>
+        <td data-label="Choisir"><input type="checkbox" name="lead" value="{{ lead.pk }}" aria-label="Choisir ce lead"></td>
+        <td data-label="Nom"><a href="{% url 'lead_detail' lead.pk %}">{{ lead.full_name|default:lead.public_id }}</a></td>
+        <td data-label="Titre">{{ lead.headline }}</td>
+        <td data-label="Entreprise">{{ lead.company_name }}</td>
+        <td data-label="Lieu">{{ lead.location }}</td>
+        <td data-label="Verdict">{{ lead.verdict|label:"verdict" }}</td>
+        <td data-label="Profil">{% if lead.profile_url|linkedin_url %}<a href="{{ lead.profile_url|linkedin_url }}" target="_blank" rel="noopener noreferrer">LinkedIn</a>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="sticky">
+    <p data-estimate aria-live="polite"></p>
+    <button name="action" value="approve">Valider la sélection (<span data-count>0</span>)</button>
+    <button name="action" value="reject" class="quiet">Écarter</button>
+  </div>
+</form>
+{% include "web/_pages.html" %}
+{% else %}<p>Rien à valider.</p>{% endif %}
+{% endblock %}

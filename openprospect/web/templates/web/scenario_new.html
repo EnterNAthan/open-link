@@ -1,0 +1,13 @@
+{% extends "web/base.html" %}
+{% block title %}Nouveau scénario{% endblock %}
+{% block content %}
+<h1>Nouveau scénario</h1>
+{% if has_key %}
+<form method="post" action="{% url 'scenario_draft' %}" class="card">{% csrf_token %}
+  <div class="field"><label for="ai">Décrivez la personne que vous cherchez</label><textarea id="ai" name="description" rows="6" required></textarea></div>
+  <button>Proposer des critères</button>
+</form>
+<h2>Ou saisissez à la main</h2>
+{% else %}<p>Sans clé API, les critères se saisissent à la main. Créez le scénario avec les postes, puis ajoutez les autres critères.</p>{% endif %}
+<form method="post" class="card">{% csrf_token %}{% include "web/_form.html" %}<button>Créer le scénario</button></form>
+{% endblock %}

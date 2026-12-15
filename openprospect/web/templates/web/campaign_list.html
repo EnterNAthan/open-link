@@ -1,0 +1,13 @@
+{% extends "web/base.html" %}
+{% load web_tags %}
+{% block title %}Campagnes{% endblock %}
+{% block content %}
+<h1>Campagnes</h1>
+<p><a class="button" href="{% url 'campaign_new' %}">Nouvelle campagne</a></p>
+<ul class="list">
+{% for campaign in campaigns %}
+  <li class="card"><a href="{% url 'campaign_detail' campaign.pk %}">{{ campaign.name }}</a>
+    <small>{{ campaign.status|label:"campaign_status" }} · {{ campaign.flow|label:"flow" }} · {{ campaign.total }} lead(s) · {{ campaign.scenario.name }}</small></li>
+{% empty %}<li>Aucune campagne.</li>{% endfor %}
+</ul>
+{% endblock %}

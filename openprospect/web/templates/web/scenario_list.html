@@ -1,0 +1,13 @@
+{% extends "web/base.html" %}
+{% block title %}Scénarios{% endblock %}
+{% block content %}
+<h1>Scénarios</h1>
+<p><a class="button" href="{% url 'scenario_new' %}">Nouveau scénario</a></p>
+<ul class="list">
+{% for scenario, version, spec in rows %}
+  <li class="card"><a href="{% url 'scenario_detail' scenario.pk %}">{{ scenario.name }}</a>
+    <small>{% if version %}version {{ version.number }} · {{ spec.criteria|length }} critère(s){% else %}aucun critère{% endif %}</small>
+    <p>{{ scenario.description }}</p></li>
+{% empty %}<li>Aucun scénario. Commencez par en créer un.</li>{% endfor %}
+</ul>
+{% endblock %}

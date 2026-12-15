@@ -1,0 +1,7 @@
+{% extends "web/base.html" %}
+{% block title %}Supprimer un lead{% endblock %}
+{% block content %}
+<h1>Supprimer {{ lead.full_name|default:lead.public_id }} ?</h1>
+<p>Tout ce qui concerne cette personne est effacé, dans toutes les campagnes. Elle ne sera plus jamais collectée ni invitée. C'est définitif.</p>
+<form method="post">{% csrf_token %}<button class="danger">Supprimer définitivement</button> <a href="{% url 'lead_detail' lead.pk %}">Annuler</a></form>
+{% endblock %}

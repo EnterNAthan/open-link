@@ -1,0 +1,9 @@
+{% extends "web/base.html" %}
+{% block title %}Recherche{% endblock %}
+{% block content %}
+<h1>{% if source %}Modifier la recherche{% else %}Ajouter une recherche{% endif %}</h1>
+<form method="post" action="{% if source %}{% url 'source_edit' source.pk %}{% else %}{% url 'source_add' campaign.pk %}{% endif %}" class="card">{% csrf_token %}
+  {% include "web/_form.html" %}
+  <button>Enregistrer</button> <a href="{% url 'campaign_detail' campaign.pk %}">Annuler</a>
+</form>
+{% endblock %}

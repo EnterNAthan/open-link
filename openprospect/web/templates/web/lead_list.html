@@ -1,0 +1,24 @@
+{% extends "web/base.html" %}
+{% load web_tags %}
+{% block title %}Leads{% endblock %}
+{% block content %}
+<h1>Leads <small>{{ page.paginator.count }}</small></h1>
+<form method="get" class="card filters">{% include "web/_form.html" %}<button>Filtrer</button></form>
+<p><a href="{% url 'lead_export_all' %}?{{ query }}">Exporter en CSV</a></p>
+<table>
+  <thead><tr><th>Nom</th><th>Titre</th><th>Campagne</th><th>Statut</th><th>Verdict</th><th>Score</th></tr></thead>
+  <tbody>
+  {% for lead in page %}
+    <tr>
+      <td data-label="Nom"><a href="{% url 'lead_detail' lead.pk %}">{{ lead.full_name|default:lead.public_id }}</a></td>
+      <td data-label="Titre">{{ lead.headline }}</td>
+      <td data-label="Campagne">{{ lead.campaign.name }}</td>
+      <td data-label="Statut">{{ lead.status|label:"lead_status" }}</td>
+      <td data-label="Verdict">{{ lead.verdict|label:"verdict" }}</td>
+      <td data-label="Score">{{ lead.score|default_if_none:"—" }}</td>
+    </tr>
+  {% empty %}<tr><td colspan="6">Aucun lead.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% include "web/_pages.html" %}
+{% endblock %}

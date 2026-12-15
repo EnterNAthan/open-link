@@ -1,0 +1,7 @@
+{% if page.paginator.num_pages > 1 %}
+<p class="actions">
+  {% if page.has_previous %}<a href="?{{ query }}{% if query %}&amp;{% endif %}page={{ page.previous_page_number }}">← Précédente</a>{% endif %}
+  <span>Page {{ page.number }} sur {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a href="?{{ query }}{% if query %}&amp;{% endif %}page={{ page.next_page_number }}">Suivante →</a>{% endif %}
+</p>
+{% endif %}

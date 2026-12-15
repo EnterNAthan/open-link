@@ -1,0 +1,5 @@
+{% load web_tags %}<span class="badge">{{ criterion.kind|label:"criterion_kind" }}</span>
+<span class="badge {% if criterion.required %}real{% endif %}">{% if criterion.required %}Obligatoire{% else %}Souhaité{% endif %}</span>
+{% if criterion.kind in company_kinds %}<span class="badge dry">Coûte une visite</span>{% endif %}
+{% if criterion.kind == "free" %}<span class="badge dry">Exige l'IA</span>{% endif %}
+<div><strong>{{ criterion.label }}</strong> : {% if criterion.kind == "company_size" %}de {{ criterion.min|default_if_none:"?" }} à {{ criterion.max|default_if_none:"?" }} personnes{% else %}{{ criterion.values|join:", " }}{% endif %}</div>

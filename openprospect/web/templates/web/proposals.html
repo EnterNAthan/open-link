@@ -1,0 +1,23 @@
+{% extends "web/base.html" %}
+{% block title %}Recherches proposées{% endblock %}
+{% block content %}
+<h1>Recherches proposées</h1>
+<p>{% if origin == "ai" %}Proposées par l'IA.{% else %}Une recherche par poste du scénario, sans IA.{% endif %} Décochez celles que vous ne voulez pas, corrigez le texte si besoin.</p>
+{% if proposals %}
+<form method="post" action="{% url 'campaign_add_proposals' campaign.pk %}">{% csrf_token %}
+  <input type="hidden" name="origin" value="{{ origin }}">
+  <ul class="list">
+  {% for item in proposals %}
+    <li class="card">
+      <label><input type="checkbox" name="pick" value="{{ forloop.counter0 }}" checked> {{ item.label }}</label>
+      <input type="hidden" name="label_{{ forloop.counter0 }}" value="{{ item.label }}">
+      <input type="text" name="query_{{ forloop.counter0 }}" value="{{ item.query }}" maxlength="500" aria-label="Mots recherchés">
+      {% if item.why %}<small>{{ item.why }}</small>{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+  <button>Ajouter la sélection</button>
+</form>
+{% else %}<p>Aucune nouvelle recherche à proposer.</p>{% endif %}
+<p><a href="{% url 'campaign_detail' campaign.pk %}">Retour à la campagne</a></p>
+{% endblock %}

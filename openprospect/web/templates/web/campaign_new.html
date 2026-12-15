@@ -1,0 +1,6 @@
+{% extends "web/base.html" %}
+{% block title %}Nouvelle campagne{% endblock %}
+{% block content %}
+<h1>Nouvelle campagne</h1>
+<form method="post" class="card">{% csrf_token %}{% include "web/_form.html" %}<button>Créer la campagne</button></form>
+{% endblock %}
