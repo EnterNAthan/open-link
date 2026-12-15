@@ -1,9 +1,95 @@
-"""Brick 03."""
+"""Reading LinkedIn "People" result pages. Selectors live in linkedin/selectors.py (L-001)."""
+
+import re
+from urllib.parse import quote, unquote, urlsplit
 
 from playwright.sync_api import Page
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 from openprospect.core.contracts import SearchCard
+from openprospect.linkedin import selectors
+
+# How long a page may take to show either results or the empty state.
+READY_TIMEOUT_MS = 10_000
+
+_PROFILE_PATH = re.compile(r"^/in/([^/]+)/?$")
+_EMPTY = re.compile(selectors.SEARCH_EMPTY_TEXT, re.IGNORECASE)
+_ANONYMOUS = re.compile(rf"^(?:{selectors.SEARCH_ANONYMOUS_NAME})$", re.IGNORECASE)
+
+# The headline and the location are the two paragraphs after the one holding the name.
+_READ_CARDS = """(cards, nameSelector) => cards.map((card) => {
+    const link = card.querySelector(nameSelector);
+    const paragraphs = [...card.querySelectorAll('p')];
+    const at = link ? paragraphs.findIndex((p) => p.contains(link)) : -1;
+    const text = (p) => (p ? p.innerText : '');
+    return {
+        href: link ? link.getAttribute('href') : null,
+        name: link ? link.innerText : '',
+        headline: at >= 0 ? text(paragraphs[at + 1]) : '',
+        location: at >= 0 ? text(paragraphs[at + 2]) : '',
+    };
+})"""
+
+
+class UnreadablePage(Exception):
+    """The page shows neither results nor the empty state: LinkedIn changed, or we are lost."""
+
+
+def _clean(text: str) -> str:
+    return " ".join(text.split())
+
+
+def public_id_of(href: str | None) -> str | None:
+    """The decoded `/in/<id>` of a profile link, without parameters. None for any other link.
+
+    Decoded because the profile pages and the invitation check compare decoded identifiers.
+    """
+    if not href:
+        return None
+    parts = urlsplit(href)
+    if parts.netloc not in ("", "www.linkedin.com"):
+        return None
+    match = _PROFILE_PATH.match(parts.path)
+    return unquote(match.group(1)) if match else None
+
+
+def wait_for_results(page: Page) -> None:
+    """Wait for the cards or the empty state. A timeout is not an error: the caller decides."""
+    ready = f"{selectors.SEARCH_CARD}, {selectors.SEARCH_EMPTY_TITLE}"
+    try:
+        page.wait_for_selector(ready, timeout=READY_TIMEOUT_MS)
+    except PlaywrightTimeout:
+        pass
+
+
+def result_count(page: Page) -> int:
+    """Cards on the page, anonymous ones included."""
+    return page.locator(selectors.SEARCH_CARD).count()
+
+
+def is_empty_search(page: Page) -> bool:
+    """True when LinkedIn says "no results"."""
+    titles = page.locator(selectors.SEARCH_EMPTY_TITLE).all_inner_texts()
+    return any(_EMPTY.search(title) for title in titles)
 
 
 def parse_search(page: Page) -> list[SearchCard]:
-    raise NotImplementedError("brick 03")
+    """Visible people of the page. Anonymous cards are left out: there is no profile to open."""
+    raw = page.eval_on_selector_all(
+        selectors.SEARCH_CARD, _READ_CARDS, selectors.SEARCH_CARD_NAME_LINK
+    )
+    cards = []
+    for item in raw:
+        public_id = public_id_of(item["href"])
+        name = _clean(item["name"])
+        if public_id is None or not name or _ANONYMOUS.match(name):
+            continue
+        cards.append(
+            SearchCard(
+                full_name=name,
+                headline=_clean(item["headline"]),
+                location=_clean(item["location"]),
+                profile_url=f"https://www.linkedin.com/in/{quote(public_id, safe='')}/",
+            )
+        )
+    return cards

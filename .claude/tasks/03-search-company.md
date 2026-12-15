@@ -10,11 +10,11 @@
 
 ## Étapes
 
-- [ ] **1. `api.py`** : `build_search_url` encode une requête texte en recherche « Personnes ». Le lieu n'est pas un filtre d'URL, car LinkedIn attend un identifiant interne : il est filtré au pré-tri, ou par une URL collée avec ses filtres. `validate_search_url` n'accepte que `https://www.linkedin.com/search/results/people/`.
-- [ ] **2. Lecture d'une page** : `parse_search(page) -> list[SearchCard]`. URL de profil normalisée, sans paramètres. Les cartes anonymes (« Utilisateur LinkedIn ») sont ignorées.
-- [ ] **3. Handler `search_page`.** Ignore les personnes exclues, déjà invitées ou déjà dans la campagne. Crée les leads, applique `prescreen` (brique 04, simulée dans les tests), passe les refusés en `skipped`. Suite selon `Campaign.flow` et `invite_mode` (voir « Enchaînement » dans `CONTRACTS.md`). Met à jour `next_page` et `collected_count` dans la même transaction. Chaque lead garde sa `source`. Source `done` si la page est vide ou le plafond atteint : passer alors à la suivante par `position`, en ignorant celles en pause.
-- [ ] **4. Distinguer « aucun résultat » et « page illisible ».** Le premier termine la source. Le second est une erreur.
-- [ ] **5. Handler `check_company`.** Traite le critère `criterion_id` de la version courante du scénario : `company_has_title`, `company_lacks_title` ou `company_size`. Il constate les faits (`found`, `not_found`, `unknown`, effectif) ; c'est `qualify` qui en tire le verdict. Réutilise un `CompanyCheck` de moins de 90 jours. Sinon ouvre l'onglet « Personnes » de l'entreprise avec les postes en mots-clés, en **une seule page**.
+- [x] **1. `api.py`** : `build_search_url` encode une requête texte en recherche « Personnes ». Le lieu n'est pas un filtre d'URL, car LinkedIn attend un identifiant interne : il est filtré au pré-tri, ou par une URL collée avec ses filtres. `validate_search_url` n'accepte que `https://www.linkedin.com/search/results/people/`.
+- [x] **2. Lecture d'une page** : `parse_search(page) -> list[SearchCard]`. URL de profil normalisée, sans paramètres. Les cartes anonymes (« Utilisateur LinkedIn ») sont ignorées.
+- [x] **3. Handler `search_page`.** Ignore les personnes exclues, déjà invitées ou déjà dans la campagne. Crée les leads, applique `prescreen` (brique 04, simulée dans les tests), passe les refusés en `skipped`. Suite selon `Campaign.flow` et `invite_mode` (voir « Enchaînement » dans `CONTRACTS.md`). Met à jour `next_page` et `collected_count` dans la même transaction. Chaque lead garde sa `source`. Source `done` si la page est vide ou le plafond atteint : passer alors à la suivante par `position`, en ignorant celles en pause.
+- [x] **4. Distinguer « aucun résultat » et « page illisible ».** Le premier termine la source. Le second est une erreur.
+- [x] **5. Handler `check_company`.** Traite le critère `criterion_id` de la version courante du scénario : `company_has_title`, `company_lacks_title` ou `company_size`. Il constate les faits (`found`, `not_found`, `unknown`, effectif) ; c'est `qualify` qui en tire le verdict. Réutilise un `CompanyCheck` de moins de 90 jours. Sinon ouvre l'onglet « Personnes » de l'entreprise avec les postes en mots-clés, en **une seule page**.
   - `found` : au moins un membre dont le titre visible contient un des postes.
   - `not_found` : la page indique clairement zéro résultat.
   - `unknown` : pas de page entreprise, effectif masqué, résultats sans titre correspondant, ou doute.
@@ -37,3 +37,14 @@ Deviner un identifiant géographique. Ouvrir les profils depuis la recherche. Ac
 ## Terminé quand
 
 Tests et ruff passent, et une source simulée de 3 pages se termine avec les bons leads.
+
+## Décisions et état (session du 2026-12-15)
+
+- Étapes 1 à 5 faites. 598 tests et `ruff check .` passent. Le test final (source simulée de 3 pages) est `test_a_three_page_source_ends_with_the_right_leads`.
+- `collected_count` compte aussi les leads écartés au pré-tri : le plafond borne les cartes lues.
+- Un lead déjà présent, exclu ou déjà invité ne compte pas. Les cartes anonymes sont ignorées.
+- Page de recherche illisible : `UnreadablePage` (le worker réessaie, puis compte l'erreur). Page entreprise illisible : `unknown`.
+- `check_company` suit le parcours constaté le 15/12/2026 : ouvrir `<entreprise>/people/`, lire `member_count` (enregistré pour tous les critères), puis pour les postes cliquer dans « Search associated members by keyword » (trouvé par nom accessible, FR et EN), saisir `"A" OR "B"` avec `press_sequentially`, Entrée, attendre la redirection, `browser.check()`, lire la page. `company_size` : aucune saisie.
+- URL finale hors `/search/results/people/` ou sans `currentCompany` non vide : `unknown`, même si des profils correspondent. Même résultat si le champ est absent ou si la redirection n'arrive pas.
+- `public_id_of` retourne l'identifiant décodé (`unquote`) ; `profile_url` reste encodée.
+- La clé du `CompanyCheck` est `company_url` telle que stockée sur le lead (pas normalisée), sinon `qualify` ne retrouverait pas le contrôle.
