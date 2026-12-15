@@ -130,6 +130,11 @@ def default_searches(spec: ScenarioSpec) -> list[SearchQuery]   # sans IA : une 
 def suggest_searches(spec: ScenarioSpec, past: list[SearchYield]) -> list[SearchQuery]   # IA
     # SearchQuery(label, query, why) ; SearchYield(query, collected, invited, accepted, qualified)
 def search_yields(campaign: Campaign) -> list[SearchYield]
+def requalify_pending(campaign: Campaign) -> int   # bouton de l'interface (brique 5) : nombre de jobs créés
+    # leads au verdict `none` dont la qualification a échoué (alerte IA ou job `failed`), sans doublon,
+    # hors leads `skipped` et avis humains
+def titles_key(criterion: Criterion) -> str   # CompanyCheck.titles_key, pour check_company (brique 3) et qualify
+    # company_url du CompanyCheck : Lead.company_url, sinon profile.current_position.company_url
 # openprospect/llm/api.py
 def has_api_key() -> bool
 def set_api_key(value: str) -> None
