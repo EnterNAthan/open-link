@@ -14,11 +14,16 @@
 - [ ] **2. Lecture d'une page** : `parse_search(page) -> list[SearchCard]`. URL de profil normalisée, sans paramètres. Les cartes anonymes (« Utilisateur LinkedIn ») sont ignorées.
 - [ ] **3. Handler `search_page`.** Ignore les personnes exclues, déjà invitées ou déjà dans la campagne. Crée les leads, applique `prescreen` (brique 04, simulée dans les tests), passe les refusés en `skipped`. Suite selon `Campaign.flow` et `invite_mode` (voir « Enchaînement » dans `CONTRACTS.md`). Met à jour `next_page` et `collected_count` dans la même transaction. Chaque lead garde sa `source`. Source `done` si la page est vide ou le plafond atteint : passer alors à la suivante par `position`, en ignorant celles en pause.
 - [ ] **4. Distinguer « aucun résultat » et « page illisible ».** Le premier termine la source. Le second est une erreur.
-- [ ] **5. Handler `check_company`.** Traite le critère `criterion_id` de la version courante du scénario : `company_has_title`, `company_lacks_title` ou `company_size`. Il constate les faits (`found`, `not_found`, `unknown`, effectif) ; c'est `qualify` qui en tire le verdict. Réutilise un `CompanyCheck` de moins de 90 jours. Sinon ouvre l'onglet « Personnes » de l'entreprise avec les postes en mots-clés, en **une seule page**.
+- [ ] **5. Handler `check_company`.** Traite le critère `criterion_id` de la version courante du scénario : `company_has_title`, `company_lacks_title` ou `company_size`. Il constate les faits (`found`, `not_found`, `unknown`, effectif) ; c'est `qualify` qui en tire le verdict. Réutilise un `CompanyCheck` de moins de 90 jours. Sinon, parcours constaté sur LinkedIn le 15/12/2026 :
+  1. Ouvrir `<company_url>/people/` (capture `company_people`). Y lire `member_count` (« 2,721 associated members »). Pour `company_size`, s'arrêter là.
+  2. Saisir les postes dans « Search associated members by keyword », reliés par `OR`, chacun entre guillemets, puis Entrée.
+  3. LinkedIn **redirige** vers la recherche de personnes filtrée sur l'entreprise (captures `company_found` et `company_none`) : `/search/results/people/?keywords=devops&origin=COMPANY_PAGE_CANNED_SEARCH&currentCompany=["1508"]` (valeur encodée dans l'URL). Lire cette seule page de résultats avec `parse_search`.
+  - Le numéro interne de l'entreprise n'est connu qu'après la redirection : passer par le champ, ne jamais le deviner.
+  - **Vérifier que l'URL finale contient un `currentCompany` non vide.** Sinon la recherche porte sur tout LinkedIn : résultat `unknown`.
   - `found` : au moins un membre dont le titre visible contient un des postes.
-  - `not_found` : la page indique clairement zéro résultat.
-  - `unknown` : pas de page entreprise, effectif masqué, résultats sans titre correspondant, ou doute.
-  - Vérifier sur les captures comment la page combine plusieurs mots-clés. Si elle ne gère pas « OU », s'arrêter et présenter les options : chaque page supplémentaire consomme le quota de visites.
+  - `not_found` : la page filtrée indique clairement zéro résultat.
+  - `unknown` : pas de page entreprise, effectif masqué (pour `company_size`), résultats sans titre correspondant, filtre absent, ou doute.
+  - `titles_key` vient de `openprospect.qualify.api`, et `company_url` suit la règle de `CONTRACTS.md` : sinon `qualify` ne retrouve pas le résultat et redemande la vérification.
 
 ## Tests obligatoires
 
@@ -28,6 +33,8 @@
 - Requête avec guillemets, `OR`, accents et `&` correctement encodée.
 - Deux sources : la seconde démarre quand la première finit ; une source en pause est sautée.
 - Les trois résultats de `check_company` ; le cache évite toute navigation.
+- Redirection sans `currentCompany` : `unknown`, même si des profils correspondent.
+- Plusieurs postes : une seule saisie avec `OR`. `company_size` : aucune saisie.
 - URL refusées : autre domaine, recherche d'entreprises, `javascript:`.
 
 ## Interdits
