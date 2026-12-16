@@ -1,8 +1,22 @@
+import json
+from pathlib import Path
+
 import pytest
 
 from openprospect.search import parse
-from openprospect.search.parse import is_empty_search, parse_search, public_id_of, result_count
-from tests.search.conftest import EMPTY_PAGE, UNREADABLE_PAGE, result_page
+from openprospect.search.parse import (
+    is_empty_search,
+    parse_search,
+    public_id_of,
+    result_count,
+    unreadable_reason,
+)
+from tests.search.conftest import (
+    EMPTY_PAGE,
+    UNREADABLE_PAGE,
+    direct_result_page,
+    result_page,
+)
 
 URL = "https://www.linkedin.com/search/results/people/?keywords=x"
 
@@ -15,6 +29,61 @@ def show(fake_browser):
         return fake_browser.page
 
     return go
+
+
+GOLDEN = json.loads(
+    (Path(__file__).parent.parent / "captures_golden.json").read_text(encoding="utf-8")
+)
+
+
+@pytest.mark.usefixtures("both_markups")
+@pytest.mark.parametrize("name", [n for n in GOLDEN if n.startswith(("search", "company"))])
+def test_search_captures_read_as_before_the_markup_change(show, name):
+    """Golden values were produced by the reader that relied on data-view-name."""
+    page = show(name)
+    count, empty, cards = GOLDEN[name]
+    assert [vars(card) for card in parse_search(page)] == cards
+    assert (result_count(page), is_empty_search(page)) == (count, empty)
+    assert unreadable_reason(page, parse_search(page)) == ""
+
+
+def test_search_capture_without_view_names(show):
+    page = show("search_direct")
+    cards = parse_search(page)
+    assert len(cards) == result_count(page) == 10
+    assert [c.profile_url for c in cards] == [
+        f"https://www.linkedin.com/in/personne-{n}/" for n in range(1, 11)
+    ]
+    # Never the mutual connections, which are "links" of the same card.
+    assert [c.full_name for c in cards] == [f"Personne {n}" for n in range(1, 11)]
+    assert (cards[0].headline, cards[0].location) == ("Texte fictif 7", "Texte fictif 8")
+    assert (cards[9].headline, cards[9].location) == ("Texte fictif 21", "Texte fictif 8")
+    assert not is_empty_search(page)
+
+
+@pytest.mark.parametrize("hidden_id", ["", "hidden"])
+def test_anonymous_cards_without_view_names_are_ignored(show, hidden_id):
+    page = show(
+        direct_result_page(
+            [
+                ("ana", "Ana Martin", "Lead Developer", "Lyon"),
+                (hidden_id, "LinkedIn Member", "Developer", "Paris"),
+                (hidden_id, "Utilisateur LinkedIn", "Developer", "Paris"),
+            ]
+        )
+    )
+    cards = parse_search(page)
+    assert [(c.full_name, c.headline, c.location) for c in cards] == [
+        ("Ana Martin", "Lead Developer", "Lyon")
+    ]
+    assert result_count(page) == 3
+
+
+def test_a_name_that_is_not_a_link_is_never_replaced_by_a_mutual_connection(show):
+    html = direct_result_page([("ana", "Ana Martin", "Developer", "Lyon")])
+    page = show(html.replace('<span role="link">Ana Martin</span>', "<span>Ana Martin</span>"))
+    assert parse_search(page) == []
+    assert unreadable_reason(page, []) != ""
 
 
 def test_search_results_capture(show):

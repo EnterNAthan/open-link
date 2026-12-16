@@ -1,5 +1,6 @@
 """Read check on the search pages and the company "People" tab (brick 08)."""
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -8,6 +9,7 @@ from django.utils import timezone
 from openprospect.core.contracts import BlockedError, BlockReason
 from openprospect.core.models import CompanyCheck, Lead, Setting
 from openprospect.qualify.api import titles_key
+from openprospect.search import parse
 from openprospect.search.api import page_url
 from openprospect.search.handlers import search_page
 from openprospect.search.parse import UnreadablePage
@@ -15,8 +17,11 @@ from tests.search.conftest import EMPTY_PAGE, SEARCH_URL, people_tab, result_pag
 from tests.search.test_check_company import FILTERED, LACKS, SPEC, TYPED, run
 
 FIRST_PAGE = page_url(SEARCH_URL, 1)
-# The link that carries the name is no longer found: the page changed.
-NAME_SELECTOR_BROKEN = 'data-view-name="search-result-lockup-title"'
+
+
+def broken_names(html: str) -> str:
+    """The name is no longer a link: the page changed."""
+    return re.sub(r"<p><a [^>]*>(.*?)</a>", r"<p><b>\1</b>", html)
 
 
 def people(count: int, headline: str = "Developer") -> list[tuple[str, str, str, str]]:
@@ -45,7 +50,7 @@ def search(run_job, browser, source):
 
 
 def test_a_broken_name_selector_is_an_error_and_nothing_moves(fake_browser, source, run_job):
-    fake_browser.pages[FIRST_PAGE] = result_page(people(4)).replace(NAME_SELECTOR_BROKEN, "x")
+    fake_browser.pages[FIRST_PAGE] = broken_names(result_page(people(4)))
     with pytest.raises(UnreadablePage, match="aucun nom lisible"):
         search(run_job, fake_browser, source)
 
@@ -84,7 +89,7 @@ def test_two_cards_without_headline_are_not_enough_to_doubt(fake_browser, source
 def test_three_unreadable_pages_in_a_row_block_with_the_capture_to_redo(
     fake_browser, source, run_job
 ):
-    fake_browser.pages[FIRST_PAGE] = result_page(people(4)).replace(NAME_SELECTOR_BROKEN, "x")
+    fake_browser.pages[FIRST_PAGE] = broken_names(result_page(people(4)))
     for _ in range(2):
         with pytest.raises(UnreadablePage):
             search(run_job, fake_browser, source)
@@ -97,7 +102,7 @@ def test_three_unreadable_pages_in_a_row_block_with_the_capture_to_redo(
 
 
 def test_a_readable_page_resets_the_count(fake_browser, source, run_job):
-    broken = result_page(people(4)).replace(NAME_SELECTOR_BROKEN, "x")
+    broken = broken_names(result_page(people(4)))
     fake_browser.pages[FIRST_PAGE] = broken
     with pytest.raises(UnreadablePage):
         search(run_job, fake_browser, source)
@@ -106,7 +111,8 @@ def test_a_readable_page_resets_the_count(fake_browser, source, run_job):
     assert misses(source.campaign.account) == {"search_page": "0"}
 
 
-@pytest.mark.parametrize("capture", ["search_results", "search_empty"])
+@pytest.mark.usefixtures("both_markups")
+@pytest.mark.parametrize("capture", ["search_results", "search_empty", "search_direct"])
 def test_real_search_captures_raise_no_false_alarm(fake_browser, source, run_job, capture):
     fake_browser.pages[FIRST_PAGE] = capture
     search(run_job, fake_browser, source)
@@ -213,7 +219,8 @@ def test_a_success_between_failures_resets_the_count(fake_browser, lead_of, run_
         run(run_job, fake_browser, lead, "c4")  # two, a success, two: never three in a row
 
 
-def test_a_hidden_headcount_is_not_a_failure(fake_browser, lead_of, run_job):
+def test_a_hidden_headcount_is_not_a_failure(fake_browser, lead_of, run_job, monkeypatch):
+    monkeypatch.setattr(parse, "READY_TIMEOUT_MS", 50)
     leads = [lead_of(n) for n in range(4)]
     for lead in leads:
         fake_browser.pages[lead.company_url + "people/"] = people_tab(FILTERED, heading="Members")
@@ -221,6 +228,7 @@ def test_a_hidden_headcount_is_not_a_failure(fake_browser, lead_of, run_job):
     assert misses(leads[0].campaign.account) == {}
 
 
+@pytest.mark.usefixtures("both_markups")
 @pytest.mark.parametrize("capture, results", [("company_people", "company_found")])
 def test_real_company_captures_raise_no_false_alarm(
     fake_browser, lead_of, run_job, capture, results

@@ -57,6 +57,10 @@ def guided_pages() -> list[tuple[str, str]]:
     return re.findall(r"^\|\s*`([a-z0-9_]+)`\s*\|\s*(.+?)\s*\|\s*$", section, re.MULTILINE)
 
 
+class BrowserClosed(Exception):
+    """The user closed the browser: there is nothing left to read."""
+
+
 class Command(BaseCommand):
     help = "Enregistre des pages LinkedIn anonymisées dans testdata/linkedin/."
 
@@ -73,15 +77,21 @@ class Command(BaseCommand):
             raise CommandError("Nom invalide : minuscules, chiffres et « _ » uniquement.")
         with self._browser() as context:
             self.stdout.write(
-                "Connectez-vous si besoin, puis affichez la page à la main "
-                "(un seul onglet ouvert)."
+                "Connectez-vous si besoin, puis affichez la page à la main."
             )
-            input("Appuyez sur Entrée quand la page est affichée. ")
+            sessions: dict[Page, CDPSession] = {}
+            read = None
+            while read is None:
+                input("Appuyez sur Entrée quand la page est affichée. ")
+                try:
+                    read = self._read_active_tab(context, sessions)
+                except BrowserClosed:
+                    raise CommandError("Le navigateur est fermé : rien n'est enregistré.") from None
+            source, shadow_hosts = read
             names = input(
                 "Noms à remplacer (personnes et entreprises visibles, séparés par des "
                 "virgules) : "
             )
-            source, shadow_hosts = self._read(context.pages[-1])
         self._save(name, source, shadow_hosts, names.split(","), set())
 
     def _guided(self) -> None:
@@ -134,19 +144,13 @@ class Command(BaseCommand):
             if answer:
                 continue
             try:
-                page = self._active_tab(context, sessions)
-                if page is None:
-                    self.stdout.write("Plus aucun onglet ouvert : arrêt.")
-                    return False
-                self.stdout.write(f"Onglet lu : {page.title()} ({page.url})")
-                source, shadow_hosts = self._read(page)
-            except PlaywrightError:
-                if not context.pages:
-                    self.stdout.write("Le navigateur est fermé : arrêt.")
-                    return False
-                self.stdout.write("Lecture impossible (page en cours de chargement ?).")
-                continue
-            break
+                read = self._read_active_tab(context, sessions)
+            except BrowserClosed:
+                self.stdout.write("Le navigateur est fermé : arrêt.")
+                return False
+            if read is not None:
+                source, shadow_hosts = read
+                break
 
         if names:
             self.stdout.write(f"Noms déjà mémorisés : {', '.join(names)}")
@@ -172,6 +176,22 @@ class Command(BaseCommand):
                 yield context
             finally:
                 context.close()
+
+    def _read_active_tab(
+        self, context: BrowserContext, sessions: dict[Page, CDPSession]
+    ) -> tuple[str, list[str]] | None:
+        """Read the tab in front. None: it cannot be read now (loading), ask again."""
+        try:
+            page = self._active_tab(context, sessions)
+            if page is None:
+                raise BrowserClosed
+            self.stdout.write(f"Onglet lu : {page.title()} ({page.url})")
+            return self._read(page)
+        except PlaywrightError:
+            if not context.pages:
+                raise BrowserClosed from None
+            self.stdout.write("Lecture impossible (page en cours de chargement ?).")
+            return None
 
     def _active_tab(
         self, context: BrowserContext, sessions: dict[Page, CDPSession]

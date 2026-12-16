@@ -7,9 +7,7 @@ from openprospect.core.models import ActionLog, Invitation, Job, Setting
 from openprospect.invites.handlers import check_acceptances, send_invite
 from openprospect.linkedin import selectors as sel
 from tests.fake_browser import TESTDATA
-from tests.invites.pages import clicks, profile_page, with_spy
-
-HIDE_CAPTURED = "<style>[data-capture-hidden] { display: none !important; }</style>"
+from tests.invites.pages import HIDE_CAPTURED, clicks, profile_page, with_spy
 
 
 def misses(account) -> dict[str, str]:
@@ -94,6 +92,7 @@ def open_dialog_page() -> str:
     return with_spy(html.replace("</body>", HIDE_CAPTURED + "</body>"))
 
 
+@pytest.mark.usefixtures("both_markups")
 def test_a_window_already_open_prevents_the_click_and_the_invite_record(
     invite, fake_browser, real_send
 ):
@@ -110,6 +109,7 @@ def test_a_window_already_open_prevents_the_click_and_the_invite_record(
     assert Job.objects.get(pk=job.pk).status == "pending"
 
 
+@pytest.mark.usefixtures("both_markups")
 def test_a_window_also_stops_a_dry_run(invite, fake_browser):
     lead, job = invite(public_id="personne-1", full_name="Personne 9")
     fake_browser.pages["https://www.linkedin.com/in/personne-1/"] = open_dialog_page()
@@ -160,6 +160,7 @@ def test_three_empty_lists_in_a_row_block(acceptances):
     assert "`connections`" in error.value.detail
 
 
+@pytest.mark.usefixtures("both_markups")
 def test_the_real_list_raises_no_false_alarm(acceptances):
     acceptances()
     assert set(misses(acceptances.account).values()) <= {"0"}

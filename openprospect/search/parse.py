@@ -19,17 +19,18 @@ _EMPTY = re.compile(selectors.SEARCH_EMPTY_TEXT, re.IGNORECASE)
 _ANONYMOUS = re.compile(rf"^(?:{selectors.SEARCH_ANONYMOUS_NAME})$", re.IGNORECASE)
 _ANONYMOUS_TEXT = re.compile(selectors.SEARCH_ANONYMOUS_NAME, re.IGNORECASE)
 
-# The headline and the location are the two paragraphs after the one holding the name.
+# The first paragraph holds the name, the next two the headline and the location. The profile
+# link is the name itself, or the link around the whole card.
 _READ_CARDS = """(cards, nameSelector) => cards.map((card) => {
-    const link = card.querySelector(nameSelector);
-    const paragraphs = [...card.querySelectorAll('p')];
-    const at = link ? paragraphs.findIndex((p) => p.contains(link)) : -1;
-    const text = (p) => (p ? p.innerText : '');
+    const [first, headline, location] = card.querySelectorAll('p');
+    const text = (element) => (element ? element.innerText : '');
+    const name = first && [...first.querySelectorAll(nameSelector)].find((e) => text(e).trim());
+    const link = name && name.closest('a');
     return {
         href: link ? link.getAttribute('href') : null,
-        name: link ? link.innerText : '',
-        headline: at >= 0 ? text(paragraphs[at + 1]) : '',
-        location: at >= 0 ? text(paragraphs[at + 2]) : '',
+        name: text(name),
+        headline: text(headline),
+        location: text(location),
     };
 })"""
 
@@ -95,7 +96,7 @@ def unreadable_reason(page: Page, cards: list[SearchCard]) -> str:
 def parse_search(page: Page) -> list[SearchCard]:
     """Visible people of the page. Anonymous cards are left out: there is no profile to open."""
     raw = page.eval_on_selector_all(
-        selectors.SEARCH_CARD, _READ_CARDS, selectors.SEARCH_CARD_NAME_LINK
+        selectors.SEARCH_CARD, _READ_CARDS, selectors.SEARCH_CARD_NAME
     )
     cards = []
     for item in raw:

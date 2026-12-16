@@ -304,6 +304,29 @@ def test_searches_proposals_order_pause_delete(logged, make_campaign):
     assert models.Job.objects.filter(kind="search_page").count() == 1
 
 
+def test_deleting_a_source_cancels_its_waiting_jobs_only(logged, make_campaign):
+    campaign = make_campaign()
+    sources = [
+        models.Source.objects.create(campaign=campaign, label=label, search_url="https://x")
+        for label in ("A", "B")
+    ]
+    jobs = [
+        services.enqueue(campaign.account, "search_page", payload={"source_id": source.pk})
+        for source in sources
+    ]
+    done = models.Job.objects.create(
+        account=campaign.account,
+        kind="search_page",
+        payload={"source_id": sources[0].pk},
+        status="done",
+    )
+    logged.post(reverse("source_delete", args=[sources[0].pk]))
+
+    for job in (*jobs, done):
+        job.refresh_from_db()
+    assert [jobs[0].status, jobs[1].status, done.status] == ["cancelled", "pending", "done"]
+
+
 @pytest.mark.parametrize("error", [ValueError("pas une recherche")])
 def test_unvalidated_url_is_never_stored(logged, make_campaign, monkeypatch, error):
     def refuse(url):

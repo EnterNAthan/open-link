@@ -38,6 +38,12 @@ def fake_browser(chromium):
     context.close()
 
 
+@pytest.fixture(params=["as recorded", "without view names"])
+def both_markups(request, fake_browser):
+    """Run a test on the captures twice: as they are, then without data-view-name."""
+    fake_browser.strip_view_names = request.param == "without view names"
+
+
 @pytest.fixture
 def make_account(db):
     def make(**fields):

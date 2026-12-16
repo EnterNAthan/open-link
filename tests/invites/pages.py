@@ -19,6 +19,7 @@ TEXTS = {
         "pending": "Pending",
         "pending_label": "Pending, click to withdraw invitation sent to {name}",
         "more": "More",
+        "contact": "Contact info",
         "follow": "Follow",
         "message": "Message",
         "send": "Send without a note",
@@ -33,6 +34,7 @@ TEXTS = {
         "pending": "En attente",
         "pending_label": "En attente, cliquer pour retirer l'invitation envoyée à {name}",
         "more": "Plus",
+        "contact": "Coordonnées",
         "follow": "Suivre",
         "message": "Envoyer un message",
         "send": "Envoyer sans note",
@@ -74,13 +76,20 @@ document.addEventListener('click', (e) => {
   const t = e.target.closest('a,button');
   if (!t) return;
   e.preventDefault();
-  const where = t.closest('[data-view-name=profile-top-card]') ? 'header' : 'other';
+  const card = t.closest('section');
+  const isHeader = card && !card.querySelector('section')
+    && [...card.querySelectorAll('a')].some((a) => a.textContent.trim() === 'Contact info');
+  const where = isHeader ? 'header' : 'other';
   const log = JSON.parse(localStorage.getItem('clicks') || '[]');
   log.push(where + ':' + (t.getAttribute('aria-label') || t.textContent.trim()));
   localStorage.setItem('clicks', JSON.stringify(log));
 }, true);
 </script>
 """
+
+
+# Captures keep no style: elements hidden on the real page carry data-capture-hidden.
+HIDE_CAPTURED = "<style>[data-capture-hidden] { display: none !important; }</style>"
 
 
 def with_spy(html: str) -> str:
@@ -142,16 +151,17 @@ def profile_page(
     return f"""<!DOCTYPE html>
 <html lang="{lang}"><head><meta charset="utf-8"><title>{name} | LinkedIn</title></head><body>
 <header><nav><ul><li><button data-kind="navmore" aria-label="{t["more"]}">{t["more"]}</button></li></ul></nav></header>
-<div role="toolbar" aria-hidden="true" data-view-name="profile-sticky-header">
+<div role="toolbar" aria-hidden="true">
   <a data-kind="decoy" href="/in/{public_id}/" aria-label="{label}">{t["connect"]}</a>
 </div>
 <main><section aria-label="Primary content">
-  <div data-view-name="profile-top-card">
-    <a href="/in/{public_id}/" aria-label="{name}">{name}</a>
+  <section>
+    <a href="/in/{public_id}/" aria-label="{name}"><h2>{name}</h2></a>
+    <p><a href="/in/{public_id}/">{t["contact"]}</a></p>
     <button data-kind="more" id="more">{t["more"]}</button>
     <span id="actions">{actions}</span>
     <div hidden><a data-kind="decoy" href="/in/{public_id}/" aria-label="{label}">{t["connect"]}</a></div>
-  </div>
+  </section>
 </section>
 <aside>
   <button data-kind="decoy" aria-label="{other}">{t["connect"]}</button>

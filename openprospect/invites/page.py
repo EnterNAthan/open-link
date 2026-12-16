@@ -1,6 +1,6 @@
 """What the invitation flow reads and clicks on a profile page.
 
-Only three places may be clicked: the profile header (`INVITE_HEADER`), its "More" menu and
+Only three places may be clicked: the profile header (`profile.find_header`), its "More" menu and
 the invitation dialog. The suggestions around the profile have "Connect" buttons too: they
 are never looked at. Selectors live in `openprospect/linkedin/selectors.py` (lesson L-001).
 """
@@ -16,6 +16,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 from openprospect.core.contracts import BlockedError, BlockReason, Browser, SkipLead
 from openprospect.linkedin import selectors as sel
+from openprospect.linkedin.profile import find_header
 
 MENU_WAIT_MS = 3000  # the "More" menu opens in a few hundred ms
 DIALOG_WAIT_S = 6.0  # time for LinkedIn to answer a click on "Connect"
@@ -31,7 +32,7 @@ class State(StrEnum):
 
 
 class HeaderNotFound(Exception):
-    """The profile header is missing: the page is not what we expect."""
+    """The header is missing or ambiguous: the page is not what we expect, click nothing."""
 
 
 def _pattern(value: str) -> re.Pattern[str]:
@@ -69,10 +70,10 @@ def label_name(connect: Locator) -> str:
 
 
 def header(page: Page) -> Locator:
-    top_card = page.locator(sel.INVITE_HEADER)
-    if top_card.count() == 0:
-        raise HeaderNotFound("En-tête du profil introuvable.")
-    return top_card.first
+    top_card = find_header(page)
+    if top_card is None:
+        raise HeaderNotFound("En-tête du profil introuvable ou ambigu.")
+    return top_card
 
 
 def _menu_connect(page: Page) -> Locator:
@@ -94,7 +95,10 @@ def read_state(browser: Browser) -> State:
     card = header(page)
     if _actions(card, sel.INVITE_PENDING).count():
         return State.PENDING
-    if _actions(card, sel.INVITE_CONNECT).count():
+    connects = _actions(card, sel.INVITE_CONNECT).count()
+    if connects > 1:
+        raise HeaderNotFound("Plusieurs boutons « Se connecter » dans l'en-tête du profil.")
+    if connects:
         return State.CONNECT
     more = _actions(card, sel.INVITE_MORE)
     if more.count():
@@ -104,6 +108,8 @@ def read_state(browser: Browser) -> State:
         except PlaywrightTimeout:
             pass
         else:
+            if _menu_connect(page).count() > 1:
+                raise HeaderNotFound("Plusieurs « Se connecter » dans les menus ouverts.")
             return State.MENU
     # Someone we can follow but not connect to is not a contact. A header with only
     # "Message" is one.
