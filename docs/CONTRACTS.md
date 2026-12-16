@@ -22,6 +22,7 @@ class BlockReason(StrEnum):
     RESTRICTED = "restricted"
     INVITE_LIMIT = "invite_limit"
     REPEATED_ERRORS = "repeated_errors"
+    PAGE_CHANGED = "page_changed"  # a page no longer reads as expected (brique 08)
 
 @dataclass(frozen=True)
 class NewJob:
@@ -94,6 +95,20 @@ Le worker appelle `record` **avant** le handler pour chaque action du registre, 
 - `SearchLimitReached` : le worker appelle `pause_searches`. `can_run` refuse alors `search_page`, `check_company` et `visit_profile` jusqu'au 1er du mois suivant. **`send_invite`, `check_acceptances` et `qualify` continuent.** Pas de compte bloqué, pas de plafond réduit, pas d'essai compté. Reprise automatique à la date.
 - Exception : levée pendant `send_invite` ou `check_acceptances`, elle est inattendue et vaut un blocage (`RESTRICTED`).
 - Avertissement seul : `Browser.check()` appelle `mark_search_warning` et continue. `can_run` divise par deux les plafonds journaliers de `search_page` et `company_check` jusqu'à la remise à zéro.
+
+## Contrôle de lecture (`openprospect/linkedin/readcheck.py`, brique 08)
+
+```python
+def seen(account: Account, element: str, ok: bool) -> None
+    # ok : compteur à zéro. Sinon +1 ; au seuil, compteur à zéro puis BlockedError(PAGE_CHANGED)
+def check_landing(page: Page, kind: str) -> None
+    # après `open` : kind in profile | search | company | connections ; sinon PAGE_CHANGED tout de suite
+```
+
+- Éléments suivis : `profile_experience`, `profile_headline`, `search_page`, `connections`, `company_search`. Chacun a un seuil (3) et la capture à refaire, dans le tableau `ELEMENTS`.
+- Compteur dans `Setting`, clé `read_misses:<account_id>:<element>`. À appeler hors de toute transaction.
+- Chaque handler appelle `seen` avant d'enregistrer ce qu'il a lu. Le message d'alerte ne contient jamais de nom de personne.
+- Un profil introuvable (`/404` ou texte connu) reste un `SkipLead`, pas un blocage.
 
 ## Services partagés (`openprospect/core/services.py`, brique 0)
 

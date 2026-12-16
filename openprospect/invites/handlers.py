@@ -26,7 +26,9 @@ from openprospect.core.models import ActivityLog, Campaign, Invitation, Job, Lea
 from openprospect.invites import page as invite_page
 from openprospect.invites.page import State
 from openprospect.limits.api import record
+from openprospect.linkedin import readcheck
 from openprospect.linkedin import selectors as sel
+from openprospect.linkedin.handlers import expect_profile_page, is_missing
 from openprospect.linkedin.profile import parse_profile
 from openprospect.qualify.api import precheck
 
@@ -94,6 +96,9 @@ def _check_identity(url: str, lead: Lead) -> None:
 def _save_profile(lead: Lead, browser: Browser) -> ProfileData:
     """Read the profile on the open page and keep it on the lead (no click, no rule)."""
     profile = parse_profile(browser.page)
+    account = lead.campaign.account
+    readcheck.seen(account, "profile_experience", bool(profile.experiences))
+    readcheck.seen(account, "profile_headline", bool(profile.headline))
     lead.profile = profile.to_dict()
     lead.save(update_fields=["profile"])
     return profile
@@ -186,10 +191,16 @@ def send_invite(job: Job, browser: Browser | None) -> list[NewJob]:
     browser = _need_browser(browser)
 
     browser.open(lead.profile_url)
+    expect_profile_page(browser.page)
     browser.read()
     _check_identity(browser.page.url, lead)
 
-    state = invite_page.read_state(browser)
+    try:
+        state = invite_page.read_state(browser)
+    except invite_page.HeaderNotFound:
+        if is_missing(browser.page):
+            raise SkipLead("Profil introuvable.") from None
+        raise
     if state is State.PENDING:  # resumed after a crash: the invitation is already out
         if not lead.profile:  # invited by hand or by another tool: qualify needs it later
             _save_profile(lead, browser)
@@ -208,6 +219,15 @@ def send_invite(job: Job, browser: Browser | None) -> list[NewJob]:
     label = invite_page.label_name(invite_page.connect_button(browser.page, state))
     if label and not invite_page.same_name(label, expected):
         raise SkipLead("Le bouton « Se connecter » vise une autre personne que le lead.")
+
+    # Nothing may cover the profile: it could be a warning we do not know. The "More" menu
+    # is not a dialog.
+    if any(item.is_visible() for item in browser.page.locator(sel.INVITE_DIALOG).all()):
+        raise BlockedError(
+            BlockReason.PAGE_CHANGED,
+            "Une fenêtre inattendue est affichée sur le profil : aucune invitation cliquée. "
+            "Regardez le navigateur.",
+        )
 
     if settings.DRY_RUN:
         _dry_run(lead, invitation)
@@ -237,6 +257,7 @@ def send_invite(job: Job, browser: Browser | None) -> list[NewJob]:
 def check_acceptances(job: Job, browser: Browser | None) -> list[NewJob]:
     browser = _need_browser(browser)
     browser.open(sel.CONNECTIONS_URL)
+    readcheck.check_landing(browser.page, "connections")
     browser.read()
     page = browser.page
     links = page.locator(sel.CONNECTIONS_LIST).locator(sel.CONNECTIONS_PROFILE_LINK)
@@ -245,6 +266,9 @@ def check_acceptances(job: Job, browser: Browser | None) -> list[NewJob]:
         for href in links.evaluate_all("els => els.map(e => e.getAttribute('href') || '')")
     }
     seen.discard("")
+    readcheck.seen(job.account, "connections", bool(seen))
+    if not seen:  # never read as "nobody accepted"
+        raise RuntimeError("Page des relations illisible : aucun lien de profil.")
 
     waiting = Invitation.objects.filter(
         account=job.account,

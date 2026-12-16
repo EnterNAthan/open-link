@@ -17,6 +17,7 @@ LABELS: dict[str, dict[str, str]] = {
         BlockReason.RESTRICTED: "LinkedIn signale un avertissement ou une restriction.",
         BlockReason.INVITE_LIMIT: "La limite d'invitations de LinkedIn est atteinte.",
         BlockReason.REPEATED_ERRORS: "Trois erreurs inexpliquées de suite.",
+        BlockReason.PAGE_CHANGED: "LinkedIn a peut-être changé une page : lecture impossible.",
     },
     "lead_status": {
         Lead.Status.COLLECTED: "Collecté",

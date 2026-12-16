@@ -67,8 +67,25 @@ def test_capture_menu_plus_seul_l_element_du_menu_est_clique(capture, real_send)
     assert clicks(browser.page) == ["header:More", "other:Invite Personne 4 to connect"]
 
 
+# The capture was taken with the dialog already open. On LinkedIn it only opens after the click
+# on "Connect": a dialog open before the click makes send_invite stop (test_read_check.py).
+OPENS_AFTER_CLICK = """
+<style>[data-capture-hidden] { display: none !important; }</style>
+<style id="closed-dialog">dialog[data-testid="dialog"] { display: none !important; }</style>
+<script>
+document.addEventListener('click', (e) => {
+  const card = '[data-view-name=profile-top-card]';
+  if (e.target.closest(card + ' a, ' + card + ' button'))
+    document.getElementById('closed-dialog').remove();
+}, true);
+</script>
+"""
+
+
 def test_capture_fenetre_envoyer_sans_note(capture, real_send):
     lead, job, browser = capture("invite_modal", "Personne 9", spy=True)
+    url = "https://www.linkedin.com/in/personne-1/"
+    browser.pages[url] = browser.pages[url].replace("</body>", OPENS_AFTER_CLICK + "</body>")
     send_invite(job, browser)
     assert clicks(browser.page) == [
         "header:Invite Personne 9 to connect",

@@ -21,6 +21,7 @@ class BlockReason(StrEnum):
     RESTRICTED = "restricted"
     INVITE_LIMIT = "invite_limit"
     REPEATED_ERRORS = "repeated_errors"
+    PAGE_CHANGED = "page_changed"
 
 
 class BlockedError(Exception):

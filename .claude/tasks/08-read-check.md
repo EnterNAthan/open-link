@@ -46,18 +46,18 @@ def seen(account, element: str, ok: bool) -> None
 
 ## Étapes
 
-- [ ] **1. `BlockReason.PAGE_CHANGED = "page_changed"`**, son libellé dans `labels.py`, et la migration créée par `makemigrations` (choix du champ `block_reason` seulement, aucune donnée touchée). Le bandeau affiche déjà le détail de l'alerte. Le worker sait déjà traiter `BlockedError` : ne pas le modifier.
-- [ ] **2. `readcheck.py`** avec ses tests.
-- [ ] **3. Profil**, dans `visit_profile` et `send_invite` : appeler `seen` juste après `parse_profile`, **avant** d'enregistrer le profil, d'appliquer `precheck` et de cliquer. `parse_profile` reste sans accès à la base.
-- [ ] **4. Recherche** : des cartes présentes, aucune lisible et aucune anonyme (texte `SEARCH_ANONYMOUS_NAME` dans la carte) donnent `UnreadablePage`. Même erreur si au moins 3 cartes sont lues et qu'aucune n'a de titre. Une page entièrement anonyme reste normale. Dans les deux cas rien n'est enregistré et `next_page` ne bouge pas. Appeler `seen` avant de lever l'erreur.
-- [ ] **5. Relations** : aucun lien de profil dans la liste compte comme un raté, puis lève une erreur. Le worker réessaie déjà.
-- [ ] **6. Entreprise** : distinguer deux `unknown`.
+- [x] **1. `BlockReason.PAGE_CHANGED = "page_changed"`**, son libellé dans `labels.py`, et la migration créée par `makemigrations` (choix du champ `block_reason` seulement, aucune donnée touchée). Le bandeau affiche déjà le détail de l'alerte. Le worker sait déjà traiter `BlockedError` : ne pas le modifier.
+- [x] **2. `readcheck.py`** avec ses tests.
+- [x] **3. Profil**, dans `visit_profile` et `send_invite` : appeler `seen` juste après `parse_profile`, **avant** d'enregistrer le profil, d'appliquer `precheck` et de cliquer. `parse_profile` reste sans accès à la base.
+- [x] **4. Recherche** : des cartes présentes, aucune lisible et aucune anonyme (texte `SEARCH_ANONYMOUS_NAME` dans la carte) donnent `UnreadablePage`. Même erreur si au moins 3 cartes sont lues et qu'aucune n'a de titre. Une page entièrement anonyme reste normale. Dans les deux cas rien n'est enregistré et `next_page` ne bouge pas. Appeler `seen` avant de lever l'erreur.
+- [x] **5. Relations** : aucun lien de profil dans la liste compte comme un raté, puis lève une erreur. Le worker réessaie déjà.
+- [x] **6. Entreprise** : distinguer deux `unknown`.
   - Résultats lus mais aucun poste correspondant (`match_count` à 0) : normal, gardé 90 jours, comme aujourd'hui.
   - Échec technique (`match_count` vide, hors `company_size`) : enregistrer `unknown` comme aujourd'hui, sinon `qualify` redemanderait la vérification sans fin, et compter un raté. Au seuil, supprimer les `CompanyCheck` de ce type datant de moins de 7 jours, puis bloquer.
   - Un effectif masqué n'est pas un raté.
-- [ ] **7. Page inattendue** : après `open`, si l'adresse finale n'est pas du type demandé (`/in/`, `/search/results/people`, `/company/` ou `/school/`, `/mynetwork/`), bloquer **tout de suite** avec `PAGE_CHANGED` et le chemin sans paramètres. C'est peut-être un avertissement inconnu. Exception : profil introuvable (`/404` ou texte connu), qui donne `SkipLead` dans `visit_profile` **et** dans `send_invite`.
-- [ ] **8. Avant le clic d'invitation** : si une fenêtre (`INVITE_DIALOG`) est déjà visible, ne pas cliquer et lever une erreur. Le menu « Plus » n'est pas une fenêtre. L'action `invite` ne doit pas être enregistrée.
-- [ ] **9. Docs** : `PAGE_CHANGED` dans `CONTRACTS.md` et dans la liste d'arrêts de `SAFETY-LIMITS.md`. Décrire la réparation : refaire la capture, corriger `selectors.py`, relancer les tests, cliquer « Reprendre ».
+- [x] **7. Page inattendue** : après `open`, si l'adresse finale n'est pas du type demandé (`/in/`, `/search/results/people`, `/company/` ou `/school/`, `/mynetwork/`), bloquer **tout de suite** avec `PAGE_CHANGED` et le chemin sans paramètres. C'est peut-être un avertissement inconnu. Exception : profil introuvable (`/404` ou texte connu), qui donne `SkipLead` dans `visit_profile` **et** dans `send_invite`.
+- [x] **8. Avant le clic d'invitation** : si une fenêtre (`INVITE_DIALOG`) est déjà visible, ne pas cliquer et lever une erreur. Le menu « Plus » n'est pas une fenêtre. L'action `invite` ne doit pas être enregistrée.
+- [x] **9. Docs** : `PAGE_CHANGED` dans `CONTRACTS.md` et dans la liste d'arrêts de `SAFETY-LIMITS.md`. Décrire la réparation : refaire la capture, corriger `selectors.py`, relancer les tests, cliquer « Reprendre ».
 
 ## Tests obligatoires
 

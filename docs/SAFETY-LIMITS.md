@@ -44,9 +44,20 @@ Le worker s'arrête et passe le compte en `blocked` dès qu'il détecte :
 - une demande de reconnexion ou une session expirée ;
 - un avertissement ou une restriction de compte ;
 - le message de limite hebdomadaire d'invitations atteinte ;
-- 3 erreurs consécutives inexpliquées.
+- 3 erreurs consécutives inexpliquées ;
+- une page qui ne se lit plus comme prévu (`page_changed`) : un même élément illisible 3 fois de suite (expériences ou titre du profil, page de recherche, liste des relations, recherche dans une entreprise), une adresse inattendue après une navigation, ou une fenêtre inconnue par-dessus un profil avant d'inviter. Aucune invitation n'est cliquée dans ce cas.
 
 Ensuite : alerte rouge dans l'interface, entrée `alert` dans le journal, aucune reprise automatique. C'est l'utilisateur qui vérifie son compte et clique « Reprendre ». Après un blocage, les plafonds sont réduits de moitié pendant 7 jours.
+
+### Réparer un arrêt `page_changed`
+
+L'alerte donne l'élément et la capture à refaire. L'outil ne devine rien et ne répare pas seul :
+1. refaire la capture indiquée (`python manage.py capture_page <nom>`), relire l'anonymisation ;
+2. corriger `openprospect/linkedin/selectors.py` ;
+3. relancer les tests (`python -m pytest`) ;
+4. cliquer « Reprendre » : le job bloqué repart, son compteur est déjà à zéro.
+
+Les deux premiers profils mal lus avant l'alerte sont déjà enregistrés : à revoir. Limites connues : un avertissement inconnu affiché dans une page normale (hors fenêtre) reste invisible, et un champ lu au mauvais endroit (titre et lieu inversés) n'est pas détecté.
 
 ### Cas à part : la limite mensuelle de recherche
 

@@ -12,6 +12,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 from openprospect.core import services
 from openprospect.core.contracts import (
+    BlockedError,
     Browser,
     Criterion,
     CriterionKind,
@@ -20,7 +21,7 @@ from openprospect.core.contracts import (
     ScenarioSpec,
 )
 from openprospect.core.models import ActivityLog, Campaign, CompanyCheck, Job, Lead, Source
-from openprospect.linkedin import selectors
+from openprospect.linkedin import readcheck, selectors
 from openprospect.qualify.api import prescreen, titles_key
 from openprospect.qualify.text import contains
 from openprospect.search import parse
@@ -31,12 +32,14 @@ from openprospect.search.parse import (
     parse_search,
     public_id_of,
     result_count,
+    unreadable_reason,
     wait_for_results,
 )
 
 logger = logging.getLogger(__name__)
 
 CHECK_VALIDITY = timedelta(days=90)
+TECHNICAL_FAILURE_VALIDITY = timedelta(days=7)  # how far back a blocked run discards its guesses
 TYPING_DELAY_MS = 60  # between keystrokes in the company search box
 
 _COMPANY_BASE = re.compile(r"^https://www\.linkedin\.com/(?:company|school)/[^/?#]+")
@@ -106,13 +109,19 @@ def search_page(job: Job, browser: Browser | None) -> list[NewJob]:
     spec = ScenarioSpec.from_dict(version.spec) if version else None
 
     browser.open(page_url(source.search_url, source.next_page))
+    readcheck.check_landing(browser.page, "search")
     browser.read()
     wait_for_results(browser.page)
     cards = parse_search(browser.page)
     empty = not cards and is_empty_search(browser.page)
+    problem = unreadable_reason(browser.page, cards)
     if not cards and not empty and result_count(browser.page) == 0:
-        # An error, not the end of the source: a changed page must not look like "no results".
-        raise UnreadablePage(f"Page {source.next_page} de « {source.label} » illisible.")
+        problem = "Aucun résultat ni message d'absence de résultat."
+    # An error, not the end of the source: a changed page must not look like "no results".
+    # Nothing is saved and next_page stays: the page is read again once repaired.
+    readcheck.seen(campaign.account, "search_page", not problem)
+    if problem:
+        raise UnreadablePage(f"Page {source.next_page} de « {source.label} » illisible : {problem}")
 
     jobs: list[NewJob] = []
     with transaction.atomic():
@@ -198,10 +207,15 @@ def _search_members(browser: Browser, criterion: Criterion) -> bool:
 
 
 def _check_titles(browser: Browser, criterion: Criterion) -> tuple[str, int | None]:
-    """(result, match_count) read on the single results page the box redirects to."""
+    """(result, match_count) read on the single results page the box redirects to.
+
+    match_count is None when the page could not be read: a technical failure, not an answer.
+    """
     if not _search_members(browser, criterion):
         return CompanyCheck.Result.UNKNOWN, None
     cards = parse_search(browser.page)
+    if unreadable_reason(browser.page, cards):
+        return CompanyCheck.Result.UNKNOWN, None
     if cards:
         matching = sum(any(contains(c.headline, v) for v in criterion.values) for c in cards)
         return (CompanyCheck.Result.FOUND if matching else CompanyCheck.Result.UNKNOWN), matching
@@ -247,6 +261,7 @@ def check_company(job: Job, browser: Browser | None) -> list[NewJob]:
 
     # The tab shows the member count (read for every criterion) before any search.
     browser.open(f"{base}/people/")
+    readcheck.check_landing(browser.page, "company")
     browser.read()
     member_count = _member_count(browser.page)  # None: hidden count, or not a company page
     if criterion.kind == CriterionKind.COMPANY_SIZE:
@@ -271,4 +286,22 @@ def check_company(job: Job, browser: Browser | None) -> list[NewJob]:
             "checked_at": timezone.now(),
         },
     )
+    if criterion.kind != CriterionKind.COMPANY_SIZE:  # a hidden headcount is not a failure
+        _count_company_read(account, ok=match_count is not None)
     return follow_up
+
+
+def _count_company_read(account, ok: bool) -> None:
+    """A search that could not be read, several times: forget those guesses, then block.
+
+    The guesses are `unknown` kept 90 days: without this, qualify would trust them.
+    """
+    try:
+        readcheck.seen(account, "company_search", ok)
+    except BlockedError:
+        CompanyCheck.objects.filter(
+            result=CompanyCheck.Result.UNKNOWN,
+            match_count__isnull=True,
+            checked_at__gte=timezone.now() - TECHNICAL_FAILURE_VALIDITY,
+        ).exclude(titles_key="").delete()
+        raise

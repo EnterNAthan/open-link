@@ -11,8 +11,8 @@ from playwright.sync_api import Error as PlaywrightError
 from openprospect.core.contracts import BlockedError, Browser, NewJob, SkipLead
 from openprospect.core.models import Account, ActivityLog, Job, Lead
 from openprospect.core.services import is_excluded, log_activity
+from openprospect.linkedin import readcheck, urls
 from openprospect.linkedin import selectors as sel
-from openprospect.linkedin import urls
 from openprospect.linkedin.profile import ProfileParseError, parse_profile
 
 LOGIN_TIMEOUT_SECONDS = 600  # the user has 10 minutes to reach their feed
@@ -53,7 +53,8 @@ def _mark_connected(account: Account) -> None:
         log_activity(account, "Compte LinkedIn connecté.")
 
 
-def _is_missing(page) -> bool:
+def is_missing(page) -> bool:
+    """True if LinkedIn says this profile does not exist (address or text)."""
     if sel.PROFILE_NOT_FOUND_URL in urlsplit(page.url).path:
         return True
     texts = page.evaluate(
@@ -65,6 +66,13 @@ def _is_missing(page) -> bool:
     return any(re.search(p, text, re.IGNORECASE) for p in sel.PROFILE_NOT_FOUND_TEXT)
 
 
+def expect_profile_page(page) -> None:
+    """Right after `open`: a missing profile is skipped, any other unexpected address blocks."""
+    if sel.PROFILE_NOT_FOUND_URL in urlsplit(page.url).path:
+        raise SkipLead("Profil introuvable.")
+    readcheck.check_landing(page, "profile")
+
+
 def visit_profile(job: Job, browser: Browser | None) -> list[NewJob]:
     """Qualify-first path: read the profile of a collected lead, then qualify it."""
     assert browser is not None
@@ -73,14 +81,18 @@ def visit_profile(job: Job, browser: Browser | None) -> list[NewJob]:
         return []
     browser.open(lead.profile_url)
     page = browser.page
+    expect_profile_page(page)
     try:
         page.wait_for_selector(sel.PROFILE_TOP_CARD, state="visible", timeout=PROFILE_WAIT_MS)
     except PlaywrightError:
-        if _is_missing(page):
+        if is_missing(page):
             raise SkipLead("Profil introuvable.") from None
         raise ProfileParseError("Le profil ne s'est pas affiché.") from None
     browser.read()
     profile = parse_profile(page)
+    account = lead.campaign.account
+    readcheck.seen(account, "profile_experience", bool(profile.experiences))
+    readcheck.seen(account, "profile_headline", bool(profile.headline))
 
     found_id = urls.public_id(page.url)
     if found_id and not urls.same_person(found_id, lead.public_id):
