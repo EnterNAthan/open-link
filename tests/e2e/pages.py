@@ -23,14 +23,14 @@ def profile(public_id: str, name: str, role: str, company: str) -> str:
     html = profile_page("en", "direct", name=name, public_id=public_id)
     # The invitation state lives in localStorage, shared by every profile of the origin.
     html = html.replace("'invited'", f"'invited:{public_id}'")
-    card = '<div data-view-name="profile-top-card">'
-    header = f"<h2>{name}</h2><p>· 2nd</p><p>{role}</p><p>Lyon</p>"
+    card_name = f"<h2>{name}</h2></a>"
+    header = f"<p>· 2nd</p><p>{role}</p><p>Lyon</p>"
     experience = (
-        f'<section data-view-name="profile-card-experience">'
+        "<section><h2>Experience</h2>"
         f'<a href="/company/{company}/"><p>{role}</p><p>{company} · Full-time</p>'
         f"<p>Jan 2022 - Present</p></a></section>"
     )
-    return html.replace(card, card + header).replace("</main>", experience + "</main>")
+    return html.replace(card_name, card_name + header).replace("</main>", experience + "</main>")
 
 
 def company_tab(number: int) -> str:

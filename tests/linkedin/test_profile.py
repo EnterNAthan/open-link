@@ -1,8 +1,15 @@
+import json
+from pathlib import Path
+
 import pytest
 
 from openprospect.core.contracts import ProfileData
 from openprospect.linkedin.profile import ProfileParseError, parse_profile
 from tests.linkedin.conftest import PROFILE_URL
+
+GOLDEN = json.loads(
+    (Path(__file__).parent.parent / "captures_golden.json").read_text(encoding="utf-8")
+)
 
 
 def parse(browser, serve, source):
@@ -31,6 +38,36 @@ def test_recorded_profiles(browser, serve, name, full_name, location, connection
     assert profile.current_position.title == profile.experiences[0].title
     assert profile.current_position.company_url.startswith("https://www.linkedin.com/company/")
     assert profile.extracted_at
+
+
+@pytest.mark.usefixtures("both_markups")
+@pytest.mark.parametrize("name", [n for n in GOLDEN if n.startswith(("profile", "invite"))])
+def test_recorded_profiles_read_as_before_the_markup_change(browser, serve, name):
+    """Golden values were produced by the reader that relied on data-view-name."""
+    read = parse(browser, serve, name).to_dict()
+    del read["extracted_at"]
+    assert read == GOLDEN[name]
+
+
+def test_profile_without_view_names(browser, serve):
+    profile = parse(browser, serve, "profile_direct")
+    assert profile.full_name == "Personne 38"
+    assert profile.headline == "Texte fictif 16"
+    assert profile.location == "Texte fictif 21"
+    assert profile.connection == "none"  # "· 2nd" is shown, the "· 1st" next to it is hidden
+    assert profile.about.startswith("Texte fictif 31")
+    assert "more" not in profile.about.lower()
+    assert [(e.title, e.company) for e in profile.experiences] == [
+        ("Texte fictif 303", "Personne 39"),  # four roles in one company
+        ("Texte fictif 303", "Personne 39"),
+        ("Texte fictif 317", "Personne 39"),
+        ("Texte fictif 323", "Personne 39"),
+        ("Texte fictif 329", "Texte fictif 330"),
+        ("Texte fictif 334", "Texte fictif 335"),
+    ]
+    position = profile.current_position
+    assert (position.title, position.company) == ("Texte fictif 303", "Personne 39")
+    assert position.company_url == "https://www.linkedin.com/company/entreprise-3/"
 
 
 def test_recorded_about_is_read_without_its_expand_button(browser, serve):
@@ -67,28 +104,28 @@ def build(
     actions='<a aria-label="Invite Jane Doe to connect" href="/in/jane/"><span>Connect</span></a>',
     about="",
     experience="",
+    titles=("About", "Experience"),
 ):
     about_card = (
-        '<div data-view-name="profile-card-about"><h2>About</h2>'
+        f'<section><h2>{titles[0]}</h2>'
         f'<span data-testid="expandable-text-box">{about}<button><span>…</span>'
-        "<span>more</span></button></span></div>"
+        "<span>more</span></button></span></section>"
         if about
         else ""
     )
     experience_card = (
-        f'<div data-view-name="profile-card-experience"><h2>Experience</h2>{experience}</div>'
+        f"<section><h2>{titles[1]}</h2>{experience}</section>"
         if experience
         else ""
     )
     return f"""<!DOCTYPE html><html><body><main>
-    <div data-view-name="profile-top-card">
-      <div><div><div data-view-name="profile-top-card-verified-badge"><h2>{name}</h2></div>
+    <section aria-label="Primary content"><section>
+      <div><div><div><h2>{name}</h2></div>
       <p>{degree}</p></div>
       <p>{headline}</p>
       <div><p>{location}</p><p>·</p><p><a href="/in/jane/">{contact}</a></p></div></div>
-      <div data-view-name="relationship-building-button">
-        <div data-view-name="edge-creation-connect-action">{actions}</div></div>
-    </div>{about_card}{experience_card}</main></body></html>"""
+      <div>{actions}</div>
+    </section>{about_card}{experience_card}</section></main></body></html>"""
 
 
 def role(href, *paragraphs):
@@ -135,11 +172,22 @@ def test_french_profile_with_a_pending_invitation(browser, serve):
         experience=role(
             "/company/acme/", "Ingénieure DevOps", "Acme · CDI", "janv. 2021 - Aujourd’hui · 4 ans"
         ),
+        about="J’automatise.",
+        titles=("Infos", "Expérience"),
     )
     profile = parse(browser, serve, html)
     assert profile.connection == "pending"
     assert profile.location == "Lyon, France"
+    assert profile.about == "J’automatise."
     assert profile.current_position.since == "janv. 2021"
+
+
+def test_two_headers_are_not_guessed_between(browser, serve):
+    html = build()
+    header = html[html.index("<section>") :]
+    header = header[: header.index("</section>") + len("</section>")]
+    with pytest.raises(ProfileParseError):
+        parse(browser, serve, html.replace(header, header + header))
 
 
 def test_first_degree_is_connected_even_with_a_message_button_only(browser, serve):

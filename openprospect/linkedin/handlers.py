@@ -13,7 +13,7 @@ from openprospect.core.models import Account, ActivityLog, Job, Lead
 from openprospect.core.services import is_excluded, log_activity
 from openprospect.linkedin import readcheck, urls
 from openprospect.linkedin import selectors as sel
-from openprospect.linkedin.profile import ProfileParseError, parse_profile
+from openprospect.linkedin.profile import ProfileParseError, parse_profile, top_cards
 
 LOGIN_TIMEOUT_SECONDS = 600  # the user has 10 minutes to reach their feed
 LOGIN_POLL_SECONDS = 2
@@ -83,7 +83,7 @@ def visit_profile(job: Job, browser: Browser | None) -> list[NewJob]:
     page = browser.page
     expect_profile_page(page)
     try:
-        page.wait_for_selector(sel.PROFILE_TOP_CARD, state="visible", timeout=PROFILE_WAIT_MS)
+        top_cards(page).wait_for(state="visible", timeout=PROFILE_WAIT_MS)
     except PlaywrightError:
         if is_missing(page):
             raise SkipLead("Profil introuvable.") from None

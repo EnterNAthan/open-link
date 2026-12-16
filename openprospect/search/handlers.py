@@ -101,7 +101,13 @@ def _collect(source: Source, cards, spec: ScenarioSpec | None) -> list[Lead]:
 
 def search_page(job: Job, browser: Browser | None) -> list[NewJob]:
     assert browser is not None
-    source = Source.objects.select_related("campaign__account").get(pk=job.payload["source_id"])
+    source = (
+        Source.objects.select_related("campaign__account")
+        .filter(pk=job.payload["source_id"])
+        .first()
+    )
+    if source is None:  # deleted by the user: nothing left to collect
+        return []
     if source.status in (Source.Status.DONE, Source.Status.FAILED):
         return []
     campaign = source.campaign
@@ -125,6 +131,8 @@ def search_page(job: Job, browser: Browser | None) -> list[NewJob]:
 
     jobs: list[NewJob] = []
     with transaction.atomic():
+        if not Source.objects.filter(pk=source.pk).exists():  # deleted while the page was read
+            return []
         leads = _collect(source, cards, spec)
         source.collected_count += len(leads)
         source.next_page += 1
@@ -166,11 +174,16 @@ def _titles_query(criterion: Criterion) -> str:
 
 
 def _member_count(page: Page) -> int | None:
+    heading = (
+        page.locator(selectors.COMPANY_HEADING)
+        .filter(has_text=re.compile(selectors.COMPANY_MEMBER_COUNT, re.IGNORECASE))
+        .first
+    )
     try:
-        page.wait_for_selector(selectors.COMPANY_MEMBER_COUNT, timeout=parse.READY_TIMEOUT_MS)
+        heading.wait_for(state="visible", timeout=parse.READY_TIMEOUT_MS)
     except PlaywrightTimeout:
         return None
-    match = _MEMBER_COUNT.match(page.locator(selectors.COMPANY_MEMBER_COUNT).first.inner_text())
+    match = _MEMBER_COUNT.match(heading.inner_text())
     return int(re.sub(r"\D", "", match.group(1))) if match else None
 
 

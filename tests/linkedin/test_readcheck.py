@@ -14,8 +14,9 @@ from openprospect.worker.loop import Worker
 from tests.linkedin.conftest import PROFILE_URL
 
 # A profile page that reads fine but has no experience section.
-NO_EXPERIENCE = """<html><body><main><section data-view-name="profile-top-card">
-<h2>Jean Test</h2><p>Developer chez Acme</p><p>Lyon</p></section></main></body></html>"""
+NO_EXPERIENCE = """<html><body><main><section>
+<h2>Jean Test</h2><p>Developer chez Acme</p><p>Lyon</p>
+<p><a href="/in/jean-test/">Contact info</a></p></section></main></body></html>"""
 # The same page with no text under the name.
 NO_HEADLINE = NO_EXPERIENCE.replace("<p>Developer chez Acme</p><p>Lyon</p>", "")
 

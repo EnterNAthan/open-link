@@ -112,6 +112,7 @@ def test_a_title_with_spaces_is_quoted(fake_browser, setup, run_job):
     assert fake_browser.page.url == FILTERED + typed
 
 
+@pytest.mark.usefixtures("both_markups")
 def test_empty_search_means_not_found(fake_browser, setup, run_job):
     lead = setup()
     search_pages(fake_browser, "company_none")
@@ -120,6 +121,7 @@ def test_empty_search_means_not_found(fake_browser, setup, run_job):
     assert (check.result, check.match_count, check.member_count) == ("not_found", 0, 2721)
 
 
+@pytest.mark.usefixtures("both_markups")
 def test_results_without_a_matching_title_are_unknown(fake_browser, setup, run_job):
     lead = setup()
     search_pages(fake_browser, "company_found")  # anonymised headlines: no title
@@ -128,6 +130,7 @@ def test_results_without_a_matching_title_are_unknown(fake_browser, setup, run_j
     assert (check.result, check.match_count) == ("unknown", 0)
 
 
+@pytest.mark.usefixtures("both_markups")
 def test_the_real_people_tab_capture_has_a_usable_box(fake_browser, setup, run_job):
     lead = setup()
     search_pages(fake_browser, "company_none", people_tab(FILTERED, capture="company_people"))
@@ -202,6 +205,7 @@ def test_an_unreadable_results_page_is_unknown_not_an_error(
     assert stored().result == "unknown"
 
 
+@pytest.mark.usefixtures("both_markups")
 def test_member_count_for_the_size_criterion(fake_browser, setup, run_job):
     lead = setup()
     fake_browser.pages[PEOPLE_URL] = "company_people"
@@ -226,7 +230,7 @@ def test_member_count_for_the_size_criterion(fake_browser, setup, run_job):
 def test_member_count_formats(fake_browser, setup, run_job, heading, count):
     lead = setup()
     fake_browser.pages[PEOPLE_URL] = (
-        f'<main><div data-view-name="all-people-section"><div><h2>{heading}</h2></div></div></main>'
+        f'<main><h2>About us</h2><div><div><h2>{heading}</h2></div></div></main>'
     )
     run(run_job, fake_browser, lead, "c5")
     check = stored(SIZE)

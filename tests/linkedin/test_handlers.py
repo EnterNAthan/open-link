@@ -111,6 +111,7 @@ def run(browser, lead):
     return handlers.visit_profile(job_for(browser, "visit_profile", lead), browser)
 
 
+@pytest.mark.usefixtures("both_markups")
 def test_visit_profile_extracts_the_lead_and_queues_qualification(browser, serve, lead, fast):
     serve(PROFILE_URL, "profile_connect")
     new_jobs = run(browser, lead)
@@ -125,6 +126,16 @@ def test_visit_profile_extracts_the_lead_and_queues_qualification(browser, serve
     assert lead.profile["experiences"]
 
 
+def test_visit_profile_reads_the_new_markup(browser, serve, lead, fast):
+    serve(PROFILE_URL, "profile_direct")
+    new_jobs = run(browser, lead)
+
+    assert [job.kind for job in new_jobs] == ["qualify"]
+    lead.refresh_from_db()
+    assert (lead.status, lead.full_name) == ("extracted", "Personne 38")
+    assert lead.company_url == "https://www.linkedin.com/company/entreprise-3/"
+
+
 def test_visit_profile_missing_page_is_skipped(browser, serve, lead, fast):
     serve(PROFILE_URL, "<html><body><h1>This page doesn't exist</h1></body></html>")
     with pytest.raises(SkipLead, match="introuvable"):
@@ -137,6 +148,7 @@ def test_visit_profile_unreadable_page_is_an_error_not_a_skip(browser, serve, le
         run(browser, lead)
 
 
+@pytest.mark.usefixtures("both_markups")
 @pytest.mark.parametrize(
     ("capture", "reason"),
     [("profile_connected", "relation"), ("profile_pending", "attente")],

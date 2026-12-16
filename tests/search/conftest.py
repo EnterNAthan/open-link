@@ -14,16 +14,42 @@ def result_page(people: list[tuple[str, str, str, str]]) -> str:
     people: (public_id, name, headline, location).
     """
     cards = "".join(
-        f"""<div role="listitem"><div data-view-name="people-search-result">
+        f"""<div role="listitem"><div>
         <a tabindex="0" href="/in/{public_id}/"><div>{name}</div></a>
-        <p><a href="/in/{public_id}/" data-view-name="search-result-lockup-title">{name}</a>
+        <p><a href="/in/{public_id}/">{name}</a>
         <span> 2nd</span></p>
         <div><p><span>{headline}</span></p></div>
         <div><p><span>{location}</span></p></div>
         </div></div>"""
         for public_id, name, headline, location in people
     )
-    return f'<html><body><main id="workspace"><div role="list">{cards}</div></main></body></html>'
+    return _results_screen(cards)
+
+
+def _results_screen(cards: str) -> str:
+    return (
+        '<html><body><main id="workspace">'
+        '<div data-sdui-screen="com.linkedin.sdui.flagshipnav.search.SearchResultsPeople">'
+        f'<div role="list">{cards}</div></div></main></body></html>'
+    )
+
+
+def direct_result_page(people: list[tuple[str, str, str, str]]) -> str:
+    """Same page with the markup of search_direct.html: the whole card is one link.
+
+    An empty public_id gives a card without any profile link.
+    """
+    cards = "".join(
+        f"""<div role="listitem"><a {f'href="/in/{public_id}/"' if public_id else ""}>
+        <p><span role="link">{name}</span><span> • 2nd</span></p>
+        <div><p><span>{headline}</span></p></div>
+        <div><p><span>{location}</span></p></div>
+        <button role="link" aria-label="Invite {name} to connect">Connect</button>
+        <p><span><span role="link">Mutual One</span>, <span role="link">Mutual Two</span></span></p>
+        </a><hr></div>"""
+        for public_id, name, headline, location in people
+    )
+    return _results_screen(cards)
 
 
 EMPTY_PAGE = '<html><body><main id="workspace"><h2>No results found</h2></main></body></html>'
@@ -78,6 +104,6 @@ def people_tab(
         return html.replace("</body>", script + "</body>")
     box = f'<input type="text" aria-label="{label}">' if label else ""
     return (
-        '<html><body><main><div data-view-name="all-people-section">'
+        '<html><body><main><div>'
         f"<h2>{heading}</h2></div>{box}</main>{script}</body></html>"
     )

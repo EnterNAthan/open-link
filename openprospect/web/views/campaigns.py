@@ -10,7 +10,7 @@ from django.views.decorators.http import require_POST
 
 from openprospect.core import services
 from openprospect.core.contracts import CriterionKind, ScenarioSpec, SearchQuery
-from openprospect.core.models import Campaign, Source
+from openprospect.core.models import Campaign, Job, Source
 from openprospect.llm.api import has_api_key
 from openprospect.qualify import api as qualify
 from openprospect.search import api as search
@@ -280,5 +280,9 @@ def source_toggle(request, pk: int):
 def source_delete(request, pk: int):
     source = get_object_or_404(Source, pk=pk)
     campaign_id = source.campaign_id
-    source.delete()  # its leads stay, without a source
+    with transaction.atomic():
+        Job.objects.filter(
+            kind="search_page", status=Job.Status.PENDING, payload__source_id=source.pk
+        ).update(status=Job.Status.CANCELLED)
+        source.delete()  # its leads stay, without a source
     return redirect("campaign_detail", campaign_id)

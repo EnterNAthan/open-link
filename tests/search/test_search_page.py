@@ -46,6 +46,7 @@ def run(run_job, browser, source):
     )
 
 
+@pytest.mark.usefixtures("both_markups")
 def test_capture_page_creates_the_leads_and_asks_for_the_next_page(fake_browser, setup, run_job):
     campaign, source = setup(fake_browser, {1: "search_results"})
     jobs = run(run_job, fake_browser, source)
@@ -291,3 +292,18 @@ def test_public_id_is_stored_decoded(fake_browser, setup, run_job):
     lead = campaign.leads.get()
     assert lead.public_id == "andré-test"
     assert lead.profile_url == "https://www.linkedin.com/in/andr%C3%A9-test/"
+
+
+def test_a_deleted_source_ends_the_job_without_opening_anything(fake_browser, setup, run_job):
+    campaign, source = setup(fake_browser, {1: "search_results"})
+    job = services.enqueue(campaign.account, "search_page", payload={"source_id": source.pk})
+    source.delete()
+    assert search_page(job, fake_browser) == []
+    assert fake_browser.opened == []
+
+
+def test_a_source_deleted_while_its_page_is_read_ends_the_job(fake_browser, setup, run_job):
+    campaign, source = setup(fake_browser, {1: "search_results"})
+    fake_browser.read = lambda: Source.objects.filter(pk=source.pk).delete()
+    assert run(run_job, fake_browser, source) == []
+    assert not Lead.objects.exists()

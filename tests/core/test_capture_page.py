@@ -3,7 +3,8 @@ from contextlib import contextmanager
 from types import SimpleNamespace
 
 import pytest
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
+from playwright.sync_api import Error as PlaywrightError
 
 from openprospect.core.anonymize import anonymize_page
 from openprospect.core.management.commands import capture_page
@@ -93,6 +94,48 @@ def test_command_does_not_warn_without_shadow_dom(run_capture):
 
     assert "shadow DOM" not in output
     assert len(prompts) == 2  # nothing replaced, nothing to choose
+
+
+def test_a_page_that_navigates_while_waiting_is_read_again(run_capture, monkeypatch):
+    real_read, calls = capture_page.Command._read, []
+
+    def read(self, page):
+        calls.append(page)
+        if len(calls) == 1:
+            raise PlaywrightError("Execution context was destroyed")
+        return real_read(self, page)
+
+    monkeypatch.setattr(capture_page.Command, "_read", read)
+    saved, output, prompts = run_capture("<button>Se connecter</button>", ["", "", ""])
+
+    assert len(calls) == 2
+    assert "Lecture impossible" in output
+    assert len(prompts) == 3  # display, display again, names
+    assert "Se connecter" in saved
+
+
+def test_a_closed_browser_stops_the_named_capture(run_capture, monkeypatch, tmp_path):
+    def read(self, page):
+        page.close()
+        raise PlaywrightError("Target closed")
+
+    monkeypatch.setattr(capture_page.Command, "_read", read)
+    with pytest.raises(CommandError, match="fermé"):
+        run_capture("<p>x</p>", [""])
+    assert not list(tmp_path.iterdir())
+
+
+def test_the_named_capture_reads_the_active_tab(run_capture, monkeypatch):
+    asked = []
+    real_tab = capture_page.Command._active_tab
+
+    def active_tab(self, context, sessions):
+        asked.append(context)
+        return real_tab(self, context, sessions)
+
+    monkeypatch.setattr(capture_page.Command, "_active_tab", active_tab)
+    run_capture("<button>Se connecter</button>", ["", ""])
+    assert len(asked) == 1
 
 
 def test_hidden_elements_are_marked_without_touching_the_page(chromium):
