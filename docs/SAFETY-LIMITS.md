@@ -96,7 +96,7 @@ L'utilisateur de l'outil est responsable du traitement des données de ses prosp
 - minimisation : seulement les champs utiles à la qualification ;
 - date de collecte sur chaque lead ;
 - suppression d'un lead en un clic (cascade) ;
-- purge automatique après la durée de conservation (défaut 180 jours) ;
+- purge automatique, une fois par jour par le worker, après la durée de conservation (défaut 180 jours, variable `LEAD_RETENTION_DAYS`). Les leads marqués `keep` restent. L'expiration n'ajoute pas d'exclusion : la personne peut être retrouvée par une recherche ultérieure ;
 - export CSV d'un lead pour répondre à une demande d'accès ;
 - une personne supprimée n'est plus ni collectée ni invitée (liste d'exclusion hachée) ;
 - les données de profil envoyées au LLM (mode IA seulement) sont limitées à l'extraction (pas d'URL de photo, pas de coordonnées).

@@ -17,7 +17,6 @@ from openprospect.search import api as search
 from openprospect.web.accounts import current_account
 from openprospect.web.forms import CampaignForm, SourceForm
 from openprospect.web.labels import COMPANY_KINDS
-from openprospect.web.views.common import NOT_AVAILABLE
 
 logger = logging.getLogger(__name__)
 
@@ -41,13 +40,6 @@ def _warnings(campaign: Campaign) -> list[str]:
             "et les profils resteront incertains si elle est obligatoire."
         )
     return warnings
-
-
-def _yields(campaign: Campaign) -> list:
-    try:
-        return qualify.search_yields(campaign)
-    except NotImplementedError:
-        return []
 
 
 @login_required
@@ -79,7 +71,7 @@ def campaign_detail(request, pk: int):
             messages.success(request, "Campagne enregistrée.")
             return redirect("campaign_detail", pk)
         campaign.refresh_from_db()  # the invalid form altered the instance in memory
-    yields = {item.query: item for item in _yields(campaign)}
+    yields = {item.query: item for item in qualify.search_yields(campaign)}
     context = {
         "campaign": campaign,
         "form": form,
@@ -126,12 +118,7 @@ def archive(request, pk: int):
 @require_POST
 def requalify(request, pk: int):
     campaign = get_object_or_404(Campaign, pk=pk)
-    # Delivered by brick 04: absent until it is merged.
-    requalify_pending = getattr(qualify, "requalify_pending", None)
-    if requalify_pending is None:
-        messages.error(request, NOT_AVAILABLE)
-    else:
-        messages.success(request, f"Jobs créés : {requalify_pending(campaign)}.")
+    messages.success(request, f"Jobs créés : {qualify.requalify_pending(campaign)}.")
     return redirect("campaign_detail", pk)
 
 
@@ -139,7 +126,7 @@ def _proposals(campaign: Campaign) -> tuple[list[SearchQuery], str]:
     """New searches only: AI with a key, one per title otherwise."""
     spec = _spec(campaign)
     if has_api_key():
-        found = qualify.suggest_searches(spec, _yields(campaign))
+        found = qualify.suggest_searches(spec, qualify.search_yields(campaign))
         origin = Source.Origin.AI
     else:
         found = qualify.default_searches(spec)
@@ -154,9 +141,6 @@ def propose(request, pk: int):
     campaign = get_object_or_404(Campaign, pk=pk)
     try:
         proposals, origin = _proposals(campaign)
-    except NotImplementedError:
-        messages.error(request, NOT_AVAILABLE)
-        return redirect("campaign_detail", pk)
     except Exception:  # external API: any failure is shown, never silently replaced
         logger.exception("search suggestion failed")
         messages.error(request, "L'IA n'a pas pu proposer de recherches. Réessayez.")
@@ -206,9 +190,6 @@ def _source_values(form: SourceForm) -> dict | None:
         # The worker will open this address: only the search brick may accept it.
         try:
             url = search.validate_search_url(data["url"])
-        except NotImplementedError:
-            form.add_error("url", NOT_AVAILABLE)
-            return None
         except ValueError as error:
             form.add_error("url", str(error))
             return None

@@ -6,8 +6,6 @@ from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 
-NOT_AVAILABLE = "Cette fonction n'est pas encore disponible dans cette version."
-
 
 def partial_login_required(view):
     """An expired session must reload the page, not nest the login form inside a fragment."""

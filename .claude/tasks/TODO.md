@@ -16,7 +16,7 @@ Chaque brique a son plan et sa session. Une brique est cochée ici quand elle es
 | [x] | [04 Scénario et qualification](04-scenario-qualify.md) | 00 | `feat/04-scenario-qualify` |
 | [x] | [05 Interface](05-web-ui.md) | 00 | `feat/05-web-ui` |
 | [x] | [06 Invitations](06-invites.md) | 00, captures | `feat/06-invites` |
-| [ ] | [08 Contrôle de lecture](08-read-check.md) | 00 à 06 | `feat/08-read-check` |
+| [x] | [08 Contrôle de lecture](08-read-check.md) | 00 à 06 | `feat/08-read-check` |
 | [ ] | [07 Intégration et livraison](07-integration-delivery.md) | toutes | `feat/07-integration` |
 
 Ordre : **00 seule**, puis les captures, puis **01 à 06 en parallèle**, puis **08 seule**, puis **07 seule**. 01, 04 et 05 peuvent démarrer sans attendre les captures.
@@ -72,6 +72,7 @@ Commit      : <message prêt à copier>
 
 ## Journal
 
+- 2026-12-16 | 08 | commitée, 820 tests verts ; reste à fusionner dans main
 - 2026-12-15 | 02, 03, 06 | fusionnées, 777 tests verts ; ajout de la brique 08, à faire avant la 07
 - 2026-12-14 | cadrage | création du CLAUDE.md, des docs de cadrage et du plan
 - 2026-12-14 | cadrage | parcours « inviter d'abord » par défaut, limite mensuelle de recherche traitée à part

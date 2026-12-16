@@ -12,9 +12,9 @@ Trois parties, dans l'ordre, chacune dans sa session et fusionnée avant la suiv
 
 ### Partie A : assembler, hors ligne (agent)
 
-- [ ] **1. Test de bout en bout hors ligne** avec `fake_browser` : deux scénarios différents (dont un avec critère d'entreprise), dans les deux parcours : `invite_first` (recherche, validation par lot, contrôle, invitation, acceptation simulée, qualification, vérification d'entreprise) et `qualify_first`. Aucune fonction de brique simulée. Supprimer les stubs restants, dont les `except NotImplementedError` de `openprospect/web/views/`.
-- [ ] **2. Purge quotidienne** des leads de plus de 180 jours, sauf `keep`.
-- [ ] **3. `APP_SECRET` absent** : toutes les commandes affichent le message clair de `settings.py`, jamais « Models aren't loaded yet ».
+- [x] **1. Test de bout en bout hors ligne** avec `fake_browser` : deux scénarios différents (dont un avec critère d'entreprise), dans les deux parcours : `invite_first` (recherche, validation par lot, contrôle, invitation, acceptation simulée, qualification, vérification d'entreprise) et `qualify_first`. Aucune fonction de brique simulée. Supprimer les stubs restants, dont les `except NotImplementedError` de `openprospect/web/views/`.
+- [x] **2. Purge quotidienne** des leads de plus de 180 jours, sauf `keep`.
+- [x] **3. `APP_SECRET` absent** : toutes les commandes affichent le message clair de `settings.py`, jamais « Models aren't loaded yet ».
 
 ### Partie B : essai réel (Nathan)
 

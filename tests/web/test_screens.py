@@ -155,13 +155,6 @@ def test_requalify_shows_the_number_of_jobs(logged, make_campaign, monkeypatch):
     assert "Jobs créés : 3." in response.content.decode()
 
 
-def test_requalify_before_brick_04(logged, make_campaign, monkeypatch):
-    monkeypatch.delattr(qualify, "requalify_pending", raising=False)
-    campaign = make_campaign()
-    response = logged.post(reverse("campaign_requalify", args=[campaign.pk]), follow=True)
-    assert "pas encore disponible" in response.content.decode()
-
-
 def test_api_key_is_never_rendered_back(logged, monkeypatch):
     stored = []
     monkeypatch.setattr(llm, "set_api_key", stored.append)
@@ -236,7 +229,7 @@ def test_ai_draft_is_reviewed_before_saving(logged, monkeypatch):
     assert models.Scenario.objects.get().versions.get().spec == spec
 
 
-@pytest.mark.parametrize("error", [NotImplementedError(), RuntimeError("network")])
+@pytest.mark.parametrize("error", [RuntimeError("network")])
 def test_ai_failure_is_shown(logged, monkeypatch, error):
     def fail(text):
         raise error
@@ -311,7 +304,7 @@ def test_searches_proposals_order_pause_delete(logged, make_campaign):
     assert models.Job.objects.filter(kind="search_page").count() == 1
 
 
-@pytest.mark.parametrize("error", [NotImplementedError(), ValueError("pas une recherche")])
+@pytest.mark.parametrize("error", [ValueError("pas une recherche")])
 def test_unvalidated_url_is_never_stored(logged, make_campaign, monkeypatch, error):
     def refuse(url):
         raise error

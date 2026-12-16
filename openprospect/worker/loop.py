@@ -6,6 +6,7 @@ import time
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
@@ -35,6 +36,7 @@ from openprospect.core.services import (
     enqueue,
     log_activity,
     pause_searches,
+    purge_old_leads,
     reject_lead,
 )
 from openprospect.limits.api import can_run, next_delay, next_monthly_reset, record
@@ -84,6 +86,7 @@ class Worker:
         self.rng = rng or random.Random()
         self.browser: Browser | None = None
         self.browser_used_at: datetime | None = None
+        self.purged_on = None  # the day of the last retention purge
 
     def run(self) -> None:
         """Until Ctrl+C. Pause, resume and new jobs are seen within a second."""
@@ -98,6 +101,7 @@ class Worker:
     def tick(self) -> bool:
         """Run at most one job. False if there was nothing allowed to do."""
         now = self.clock()
+        self._purge_once_a_day(now)
         self._schedule_acceptance_checks(now)
         if self.browser and now - self.browser_used_at >= BROWSER_IDLE:
             self.close_browser()
@@ -172,6 +176,17 @@ class Worker:
             status__in=(Lead.Status.COLLECTED, Lead.Status.INVITE_QUEUED)
         )
         return waiting.count() >= BACKLOG_LIMIT
+
+    def _purge_once_a_day(self, now: datetime) -> None:
+        """Retention (docs/SAFETY-LIMITS.md, section 8). Also runs once when the worker starts."""
+        today = timezone.localtime(now).date()
+        if self.purged_on == today:
+            return
+        self.purged_on = today
+        count = purge_old_leads(now, settings.LEAD_RETENTION_DAYS)
+        if count:
+            days = settings.LEAD_RETENTION_DAYS
+            logger.info("Purge : %s leads effacés après %s jours.", count, days)
 
     def _schedule_acceptance_checks(self, now: datetime) -> None:
         """At most one check_acceptances per account and per day."""

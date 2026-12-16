@@ -19,6 +19,14 @@ DATA_DIR = Path(os.environ.get("DATA_DIR") or BASE_DIR / "data").resolve()
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 DRY_RUN = env_bool("DRY_RUN", False)
+# Leads collected longer ago than this are erased every day, unless marked "keep".
+_retention = os.environ.get("LEAD_RETENTION_DAYS", "").strip() or "180"
+if not _retention.isascii() or not _retention.isdigit() or int(_retention) < 1:
+    raise ImproperlyConfigured(
+        "LEAD_RETENTION_DAYS doit être un nombre entier de jours, supérieur ou égal à 1 "
+        f"(valeur reçue : « {_retention} »). Un nombre plus petit effacerait tous les leads."
+    )
+LEAD_RETENTION_DAYS = int(_retention)
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 LLM_MODEL = os.environ.get("LLM_MODEL") or "claude-sonnet-5-5"
 

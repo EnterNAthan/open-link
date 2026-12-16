@@ -9,7 +9,6 @@ from openprospect.limits import api as limits
 from openprospect.llm import api as llm
 from openprospect.web.accounts import current_account
 from openprospect.web.forms import ApiKeyForm, LimitsForm
-from openprospect.web.views.common import NOT_AVAILABLE
 
 
 def _limits_form(account, data=None) -> LimitsForm:
@@ -40,9 +39,6 @@ def save_limits(request):
     if values:
         try:
             limits.update_limits(account, values)
-        except NotImplementedError:
-            form.add_error(None, NOT_AVAILABLE)
-            return _page(request, form)
         except ValueError as error:
             form.add_error(None, str(error))
             return _page(request, form)
@@ -60,8 +56,6 @@ def save_api_key(request):
     if form.is_valid():
         try:
             llm.set_api_key(form.cleaned_data["api_key"])
-        except NotImplementedError:
-            messages.error(request, NOT_AVAILABLE)
         except ValueError as error:
             messages.error(request, str(error))
         else:

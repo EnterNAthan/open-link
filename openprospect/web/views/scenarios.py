@@ -15,7 +15,6 @@ from openprospect.llm.api import has_api_key
 from openprospect.qualify import api as qualify
 from openprospect.web.forms import CriterionForm, NewScenarioForm, ScenarioForm
 from openprospect.web.labels import COMPANY_KINDS, choices
-from openprospect.web.views.common import NOT_AVAILABLE
 
 logger = logging.getLogger(__name__)
 DEFAULT_THRESHOLD = 70
@@ -208,9 +207,6 @@ def draft(request):
         return redirect(*target)
     try:
         result = qualify.draft_spec(description)
-    except NotImplementedError:
-        messages.error(request, NOT_AVAILABLE)
-        return redirect(*target)
     except Exception:  # external API: any failure is shown, never silently replaced
         logger.exception("draft_spec failed")
         messages.error(request, "L'IA n'a pas pu analyser la description. Réessayez.")

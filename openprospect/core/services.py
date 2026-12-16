@@ -222,6 +222,19 @@ def delete_lead(lead: Lead) -> None:
     Lead.objects.filter(public_id__iexact=lead.public_id).delete()
 
 
+@transaction.atomic
+def purge_old_leads(now: datetime, days: int) -> int:
+    """Retention: erase the leads collected more than `days` days ago, except the kept ones.
+
+    Same cascade as delete_lead, but no Exclusion: expiry is not a request to be forgotten,
+    the person may be found again by a later search.
+    """
+    expired = Lead.objects.filter(collected_at__lt=now - timedelta(days=days), keep=False)
+    count = expired.count()
+    expired.delete()
+    return count
+
+
 def pause_account(account: Account) -> None:
     # A blocked account stays blocked: pausing must not hide the alert.
     Account.objects.filter(pk=account.pk).exclude(status=Account.Status.BLOCKED).update(
