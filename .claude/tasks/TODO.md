@@ -8,17 +8,18 @@ Chaque brique a son plan et sa session. Une brique est cochée ici quand elle es
 
 | Fait | Brique | Dépend de | Branche |
 |---|---|---|---|
-| [ ] | [00 Socle](00-foundation.md) | rien | `feat/00-foundation` |
-| [ ] | **Captures LinkedIn** (Nathan, voir plus bas) | 00 | aucune |
-| [ ] | [01 Limites et worker](01-limits-worker.md) | 00 | `feat/01-limits-worker` |
-| [ ] | [02 Navigateur et profil](02-browser-profile.md) | 00, captures | `feat/02-browser-profile` |
-| [ ] | [03 Recherche et entreprise](03-search-company.md) | 00, captures | `feat/03-search-company` |
-| [ ] | [04 Scénario et qualification](04-scenario-qualify.md) | 00 | `feat/04-scenario-qualify` |
-| [ ] | [05 Interface](05-web-ui.md) | 00 | `feat/05-web-ui` |
-| [ ] | [06 Invitations](06-invites.md) | 00, captures | `feat/06-invites` |
+| [x] | [00 Socle](00-foundation.md) | rien | `feat/00-foundation` |
+| [x] | **Captures LinkedIn** (Nathan, voir plus bas) | 00 | aucune |
+| [x] | [01 Limites et worker](01-limits-worker.md) | 00 | `feat/01-limits-worker` |
+| [x] | [02 Navigateur et profil](02-browser-profile.md) | 00, captures | `feat/02-browser-profile` |
+| [x] | [03 Recherche et entreprise](03-search-company.md) | 00, captures | `feat/03-search-company` |
+| [x] | [04 Scénario et qualification](04-scenario-qualify.md) | 00 | `feat/04-scenario-qualify` |
+| [x] | [05 Interface](05-web-ui.md) | 00 | `feat/05-web-ui` |
+| [x] | [06 Invitations](06-invites.md) | 00, captures | `feat/06-invites` |
+| [ ] | [08 Contrôle de lecture](08-read-check.md) | 00 à 06 | `feat/08-read-check` |
 | [ ] | [07 Intégration et livraison](07-integration-delivery.md) | toutes | `feat/07-integration` |
 
-Ordre : **00 seule**, puis les captures, puis **01 à 06 en parallèle**, puis **07 seule**. 01, 04 et 05 peuvent démarrer sans attendre les captures.
+Ordre : **00 seule**, puis les captures, puis **01 à 06 en parallèle**, puis **08 seule**, puis **07 seule**. 01, 04 et 05 peuvent démarrer sans attendre les captures.
 
 ## Lancer une brique
 
@@ -71,6 +72,7 @@ Commit      : <message prêt à copier>
 
 ## Journal
 
+- 2026-12-15 | 02, 03, 06 | fusionnées, 777 tests verts ; ajout de la brique 08, à faire avant la 07
 - 2026-12-14 | cadrage | création du CLAUDE.md, des docs de cadrage et du plan
 - 2026-12-14 | cadrage | parcours « inviter d'abord » par défaut, limite mensuelle de recherche traitée à part
 - 2026-12-14 | cadrage | scénario configurable par critères, recherches proposées par l'IA, 80 visites par jour
